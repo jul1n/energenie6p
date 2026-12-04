@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+@plugin "tailwindcss-animate";
+
+/* Force "class" strategy for dark mode */
+@variant dark (&:where(.dark, .dark *));
+
+:root {
+  --color-primary: #e2007a;
+  --color-primary-light: #ff4da6;
+  --color-primary-dark: #a30058;
+  --color-background: #f8f9fa;
+  --color-card: #ffffff;
+  --color-text: #1a202c;
+  --color-text-secondary: #718096;
+  --color-success: #4cd964;
+  --color-warning: #ffcc00;
+  --color-error: #ff3b30;
+}
+
+.dark {
+  --color-primary: #e2007a;
+  /* Keep primary in dark or adjust? Keep for now */
+  --color-primary-light: #ff4da6;
+  --color-primary-dark: #a30058;
+  --color-background: #111827;
+  /* gray-900 */
+  --color-card: #1f2937;
+  /* gray-800 */
+  --color-text: #f9fafb;
+  /* gray-50 */
+  --color-text-secondary: #9ca3af;
+  /* gray-400 */
+  --color-success: #4cd964;
+  --color-warning: #ffcc00;
+  --color-error: #ff3b30;
+}
+
+
+@theme {
+  --color-primary: var(--color-primary);
+  --color-primaryLight: var(--color-primary-light);
+  --color-primaryDark: var(--color-primary-dark);
+  --color-background: var(--color-background);
+  --color-card: var(--color-card);
+  --color-text: var(--color-text);
+  --color-textSecondary: var(--color-text-secondary);
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
+  --color-error: var(--color-error);
+}
+
+/* Custom 3D Utilities */
+@utility perspective-1000 {
+  perspective: 1000px;
+}
+
+@utility transform-style-3d {
+  transform-style: preserve-3d;
+}
+
+@utility backface-hidden {
+  backface-visibility: hidden;
+}
+
+@utility rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+body {
+  @apply bg-background text-text antialiased transition-colors duration-300;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-gray-300 dark:bg-gray-700 rounded-full border-2 border-transparent bg-clip-content;
+}
+
+/* Only apply hover effect on devices with precise pointer (desktop) */
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-gray-400 dark:bg-gray-600;
+  }
+}
+
+/* Touch-optimized interactions */
+@layer utilities {
+
+  /* Active states for touch devices - visible feedback on tap */
+  .touch-active\:scale-95:active {
+    transform: scale(0.95);
+  }
+
+  .touch-active\:bg-gray-100:active {
+    background-color: rgb(243 244 246);
+  }
+
+  .touch-active\:bg-gray-200:active {
+    background-color: rgb(229 231 235);
+  }
+
+  /* Hover effects only for devices with precise pointer (mouse) */
+  @media (hover: hover) and (pointer: fine) {
+    .pointer-hover\:bg-gray-50:hover {
+      background-color: rgb(249 250 251);
+    }
+
+    .pointer-hover\:bg-gray-100:hover {
+      background-color: rgb(243 244 246);
+    }
+
+    .pointer-hover\:bg-gray-200:hover {
+      background-color: rgb(229 231 235);
+    }
+
+    .pointer-hover\:scale-105:hover {
+      transform: scale(1.05);
+    }
+
+    .pointer-hover\:scale-110:hover {
+      transform: scale(1.10);
+    }
+  }
+}

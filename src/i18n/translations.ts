@@ -1,0 +1,60 @@
+export type Language = 'fr' | 'en';
+
+export const translations = {
+    fr: {
+        welcome: "Bienvenue",
+        who_revises: "Qui révise aujourd'hui ?",
+        username_placeholder: "Nom d'utilisateur",
+        continue: "Continuer",
+        your_decks: "Tes jeux de cartes",
+        import_deck: "Importer",
+        import_pdf: "Importer PDF",
+        cards: "cartes",
+        mix_mode: "Mode Mix",
+        settings: "Paramètres",
+        notifications: "Notifications",
+        logout: "Déconnexion",
+        emergency_mode: "Mode Urgence",
+        emergency_desc: "Réviser tout sans impacter le planning",
+        tts_speed: "Vitesse Synthèse",
+        voice: "Voix",
+        gamer_mode: "Mode Gamer (WASD)",
+        dark_mode: "Mode Sombre",
+        language: "Langue",
+        credits: "Crédits",
+        confirm_delete: "Êtes-vous sûr de vouloir supprimer ce paquet ?",
+        fusion_mode: "Mode Fusion activé ! Sélectionnez le jeu de cartes CIBLE.",
+        fusion_success: "Fusion réussie !",
+        import_success: "Import réussi !",
+    },
+    en: {
+        welcome: "Welcome",
+        who_revises: "Who is studying today?",
+        username_placeholder: "Username",
+        continue: "Continue",
+        your_decks: "Your Flashcard Decks",
+        import_deck: "Import",
+        import_pdf: "Import PDF",
+        cards: "cards",
+        mix_mode: "Mix Mode",
+        settings: "Settings",
+        notifications: "Notifications",
+        logout: "Logout",
+        emergency_mode: "Emergency Mode",
+        emergency_desc: "Review all without affecting schedule",
+        tts_speed: "TTS Speed",
+        voice: "Voice",
+        gamer_mode: "Gamer Mode (WASD)",
+        dark_mode: "Dark Mode",
+        language: "Language",
+        credits: "Credits",
+        confirm_delete: "Are you sure you want to delete this deck?",
+        fusion_mode: "Fusion Mode active! Select the TARGET deck.",
+        fusion_success: "Fusion successful!",
+        import_success: "Import successful!",
+    }
+};
+
+export const useTranslation = (lang: Language) => {
+    return translations[lang];
+};

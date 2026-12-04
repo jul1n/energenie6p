@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jul1n.github.io/energenie6p/sitemap.xml
