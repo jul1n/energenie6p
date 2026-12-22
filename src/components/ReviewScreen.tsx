@@ -246,7 +246,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ deckId, mode = 'stan
                     >
                         <Volume2 size={20} />
                     </button>
-                    <span className="text-gray-400 font-medium text-sm ml-2">
+                    <span className="text-gray-600 dark:text-gray-300 font-medium text-sm ml-2">
                         {index + 1} / {cards.length}
                     </span>
                 </div>

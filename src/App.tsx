@@ -288,7 +288,7 @@ function App() {
                             <div className="absolute inset-0 flex items-center">
                                 <div className="w-full border-t border-gray-200 dark:border-gray-700"></div>
                             </div>
-                            <span className="relative bg-white dark:bg-gray-800 px-4 text-xs text-gray-400 font-medium">OU</span>
+                            <span className="relative bg-white dark:bg-gray-800 px-4 text-xs text-gray-600 dark:text-gray-300 font-medium">OU</span>
                         </div>
 
                         <button
@@ -363,7 +363,7 @@ function App() {
                 <div className="flex items-center gap-2 md:gap-4">
                     {/* Cloud Status Indicator */}
                     {user && !user.isGuest && (
-                        <div className="hidden sm:flex items-center gap-1 text-xs font-medium text-gray-400">
+                        <div className="hidden sm:flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-300">
                             {isSyncing ? (
                                 <>
                                     <Loader2 className="animate-spin text-blue-500" size={14} />
