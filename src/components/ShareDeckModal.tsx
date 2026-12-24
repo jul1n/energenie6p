@@ -3,7 +3,11 @@ import React, { useState } from 'react';
 import { X, Share2, Link, Download, Globe, Smartphone, Copy, Check } from 'lucide-react';
 import { Deck } from '../store/useDeckStore';
 import { ShareService } from '../services/shareService';
+import { withoutProgress } from '../core/backup';
+import { downloadFile } from '../services/backupService';
 import { useAuthStore } from '../store/useAuthStore';
+import { useOnlineStore } from '../store/useOnlineStore';
+import { OfflineNotice } from './OfflineNotice';
 
 interface ShareDeckModalProps {
     deck: Deck;
@@ -16,19 +20,22 @@ export const ShareDeckModal: React.FC<ShareDeckModalProps> = ({ deck, onClose })
     const [generatedLink, setGeneratedLink] = useState('');
     const [hasCopied, setHasCopied] = useState(false);
 
+    const online = useOnlineStore(s => s.status === 'available');
+
     // Get username or default
     const authorName = useAuthStore.getState().user?.username || "Anonyme";
 
     // 1. Share as File (Native)
     const handleShareFile = async () => {
-        if (!navigator.share) {
-            alert("Partage fichier non supporté sur ce navigateur.");
-            return;
-        }
         try {
-            const jsonContent = JSON.stringify(deck, null, 2);
+            const jsonContent = JSON.stringify(withoutProgress(deck), null, 2);
             const blob = new Blob([jsonContent], { type: 'application/json' });
             const file = new File([blob], `${deck.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.json`, { type: 'application/json' });
+            if (!navigator.canShare?.({ files: [file] })) {
+                downloadFile(jsonContent, 'application/json', file.name);
+                onClose();
+                return;
+            }
 
             await navigator.share({
                 files: [file],
@@ -103,15 +110,17 @@ export const ShareDeckModal: React.FC<ShareDeckModalProps> = ({ deck, onClose })
 
                     {mode === 'menu' && (
                         <>
-                            <button onClick={handleGenerateLink} disabled={isLoading} className="w-full flex items-center gap-4 p-4 bg-gray-50 dark:bg-gray-700/50 hover:bg-blue-50 dark:hover:bg-blue-900/20 border border-gray-100 dark:border-gray-700 rounded-2xl transition-all group">
+                            <OfflineNotice>Le lien et la Communauté sont indisponibles. Vous pouvez envoyer le fichier.</OfflineNotice>
+
+                            {online && <button onClick={handleGenerateLink} disabled={isLoading} className="w-full flex items-center gap-4 p-4 bg-gray-50 dark:bg-gray-700/50 hover:bg-blue-50 dark:hover:bg-blue-900/20 border border-gray-100 dark:border-gray-700 rounded-2xl transition-all group">
                                 <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-300 flex items-center justify-center group-hover:scale-110 transition-transform">
                                     {isLoading ? <span className="animate-spin">⌛</span> : <Link size={24} />}
                                 </div>
                                 <div className="text-left">
                                     <div className="font-bold text-gray-800 dark:text-white">Créer un lien magique</div>
-                                    <div className="text-xs text-gray-500">Lien web unique pour WhatsApp, Insta...</div>
+                                    <div className="text-xs text-gray-500">Visible aussi par tous dans Communauté, avec votre pseudo</div>
                                 </div>
-                            </button>
+                            </button>}
 
                             <button onClick={handleShareFile} className="w-full flex items-center gap-4 p-4 bg-gray-50 dark:bg-gray-700/50 hover:bg-green-50 dark:hover:bg-green-900/20 border border-gray-100 dark:border-gray-700 rounded-2xl transition-all group">
                                 <div className="w-12 h-12 rounded-full bg-green-100 dark:bg-green-900 text-green-600 dark:text-green-300 flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -119,12 +128,12 @@ export const ShareDeckModal: React.FC<ShareDeckModalProps> = ({ deck, onClose })
                                 </div>
                                 <div className="text-left">
                                     <div className="font-bold text-gray-800 dark:text-white">Envoyer le fichier</div>
-                                    <div className="text-xs text-gray-500">Format JSON original (Backup)</div>
+                                    <div className="text-xs text-gray-500">Les cartes, sans votre progression</div>
                                 </div>
                             </button>
 
-                            {/* Store Placeholder - Could function same as link for now */}
-                            <button onClick={handleGenerateLink} className="w-full flex items-center gap-4 p-4 bg-gray-50 dark:bg-gray-700/50 hover:bg-purple-50 dark:hover:bg-purple-900/20 border border-gray-100 dark:border-gray-700 rounded-2xl transition-all group">
+                            {/* Même table que le lien : le paquet apparaît dans Communauté */}
+                            {online && <button onClick={handleGenerateLink} className="w-full flex items-center gap-4 p-4 bg-gray-50 dark:bg-gray-700/50 hover:bg-purple-50 dark:hover:bg-purple-900/20 border border-gray-100 dark:border-gray-700 rounded-2xl transition-all group">
                                 <div className="w-12 h-12 rounded-full bg-purple-100 dark:bg-purple-900 text-purple-600 dark:text-purple-300 flex items-center justify-center group-hover:scale-110 transition-transform">
                                     <Globe size={24} />
                                 </div>
@@ -132,7 +141,7 @@ export const ShareDeckModal: React.FC<ShareDeckModalProps> = ({ deck, onClose })
                                     <div className="font-bold text-gray-800 dark:text-white">Publier sur le Store</div>
                                     <div className="text-xs text-gray-500">Rendre accessible à la communauté</div>
                                 </div>
-                            </button>
+                            </button>}
                         </>
                     )}
 

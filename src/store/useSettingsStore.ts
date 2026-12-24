@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { clearAiKey, loadAiKey, saveAiKey } from '../services/ai/aiKey';
 
 interface AiProviderConfig {
     id: 'groq' | 'gemini' | 'cloudflare' | 'huggingface';
@@ -31,18 +32,23 @@ interface SettingsState {
     darkMode: boolean;
     language: 'fr' | 'en';
 
-    // AI Settings [NEW]
+    // AI Settings : la clé personnelle ne vit que dans cet onglet (voir services/ai/aiKey)
     aiProviders: AiProviderConfig[];
-
-    // Legacy support (to be migrated/synced)
-    geminiApiKey: string | null;
 
     // Admin / Limits
     aiDailyLimit: number;
 
     setValues: (values: Partial<SettingsState>) => void;
-    updateProvider: (id: string, updates: Partial<AiProviderConfig>) => void;
+    setAiKey: (id: AiProviderConfig['id'], apiKey: string) => void;
+    removeAiKey: () => void;
 }
+
+/** Une seule clé à la fois : celle du fournisseur choisi. */
+const withKey = (providers: AiProviderConfig[], key: { id: string; apiKey: string } | null) =>
+    providers.map(p => ({ ...p, apiKey: p.id === key?.id ? key.apiKey : null }));
+
+export const hasAiKey = (state: Pick<SettingsState, 'aiProviders'>) =>
+    state.aiProviders.some(p => p.enabled && p.apiKey);
 
 export const useSettingsStore = create<SettingsState>()(
     persist(
@@ -56,24 +62,22 @@ export const useSettingsStore = create<SettingsState>()(
             gamerMode: false,
             darkMode: false,
             language: 'fr',
-            geminiApiKey: null,
-
             aiDailyLimit: 50, // Default daily limit
 
-            aiProviders: [
+            aiProviders: withKey([
                 {
                     id: 'groq',
                     name: 'Groq',
-                    apiKey: '',
+                    apiKey: null,
                     enabled: true,
-                    models: { primary: 'llama-3.1-8b-instant' }
+                    models: { primary: 'openai/gpt-oss-20b' }
                 },
                 {
                     id: 'gemini',
                     name: 'Google Gemini',
-                    apiKey: '', // Default Free Tier Key
+                    apiKey: null,
                     enabled: true,
-                    models: { primary: 'gemini-2.5-flash' }
+                    models: { primary: 'gemini-flash-latest' }
                 },
                 {
                     id: 'cloudflare',
@@ -90,24 +94,28 @@ export const useSettingsStore = create<SettingsState>()(
                     enabled: true,
                     models: { primary: 'mistralai/Mistral-7B-Instruct-v0.3' }
                 }
-            ],
+            ], loadAiKey()),
 
             setValues: (values) => set(state => ({ ...state, ...values })),
 
-            updateProvider: (id, updates) => set(state => ({
-                aiProviders: state.aiProviders.map(p =>
-                    p.id === id ? { ...p, ...updates } : p
-                )
-            }))
+            setAiKey: (id, apiKey) => {
+                saveAiKey({ id, apiKey });
+                set(state => ({ aiProviders: withKey(state.aiProviders, { id, apiKey }) }));
+            },
+
+            removeAiKey: () => {
+                clearAiKey();
+                set(state => ({ aiProviders: withKey(state.aiProviders, null) }));
+            }
         }),
         {
             name: 'energenie-settings',
-            version: 2, // Increment version for migration if needed
-            onRehydrateStorage: () => (state) => {
-                // Sync legacy gemini key to new provider if needed
-                if (state && state.geminiApiKey && !state.aiProviders.find(p => p.id === 'gemini')?.apiKey) {
-                    state.updateProvider('gemini', { apiKey: state.geminiApiKey });
-                }
+            version: 2, // Ne pas augmenter sans « migrate » : les réglages seraient perdus
+            // Ni la clé ni les fournisseurs ne vont dans localStorage, que les autres sites de cette adresse peuvent lire.
+            partialize: ({ aiProviders: _, ...rest }) => rest,
+            merge: (stored, current) => {
+                const { aiProviders: _, geminiApiKey: __, ...rest } = (stored || {}) as Record<string, unknown>;
+                return { ...current, ...rest };
             }
         }
     )

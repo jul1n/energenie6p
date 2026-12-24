@@ -9,6 +9,31 @@ const createGeminiVoice = (name: string, lang: string): SpeechSynthesisVoice => 
     voiceURI: name
 } as unknown as SpeechSynthesisVoice);
 
+/** Audio Gemini en cours, et numéro de la dernière demande : une réponse tardive ne doit pas parler. */
+let playing: HTMLAudioElement | null = null;
+let lastRequest = 0;
+
+/** Certains modèles renvoient du son brut (« audio/l16 »), que le navigateur ne lit pas sans en-tête WAV. */
+export function pcmToWav(pcm: Uint8Array, sampleRate: number): Uint8Array<ArrayBuffer> {
+    const wav = new Uint8Array(44 + pcm.length);
+    const view = new DataView(wav.buffer);
+    const ascii = (at: number, value: string) => [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+    ascii(0, 'RIFF');
+    view.setUint32(4, 36 + pcm.length, true);
+    ascii(8, 'WAVEfmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, 1, true); // mono
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    ascii(36, 'data');
+    view.setUint32(40, pcm.length, true);
+    wav.set(pcm, 44);
+    return wav;
+}
+
 export const TtsService = {
     getVoices(): Promise<SpeechSynthesisVoice[]> {
         return new Promise((resolve) => {
@@ -39,7 +64,8 @@ export const TtsService = {
 
     async speak(text: string, voiceName: string | null = null, rate: number = 1.0, onEnd?: () => void) {
         if (!text) return;
-        window.speechSynthesis.cancel(); // Stop browser speech
+        this.cancel();
+        const request = lastRequest;
 
         // Check if user specifically selected Gemini
         const isGemini = voiceName?.includes('Gemini');
@@ -49,10 +75,11 @@ export const TtsService = {
             const geminiProvider = aiProviders.find(p => p.id === 'gemini');
             if (geminiProvider?.apiKey) {
                 try {
-                    await this.speakWithGemini(text, geminiProvider.apiKey, voiceName, onEnd);
+                    await this.speakWithGemini(text, geminiProvider.apiKey, voiceName, rate, request, onEnd);
                     return;
                 } catch (err) {
                     console.error("Gemini TTS Error", err);
+                    if (request !== lastRequest) return;
                     // Fallback will happen below if we don't return
                 }
             }
@@ -76,13 +103,16 @@ export const TtsService = {
     },
 
     cancel() {
+        lastRequest++;
+        playing?.pause();
+        playing = null;
         window.speechSynthesis.cancel();
     },
 
-    async speakWithGemini(text: string, apiKey: string, voiceName: string | null, onEnd?: () => void) {
-        // Use Gemini 2.5 TTS with prompt-based style control
-        const MODEL = 'gemini-2.5-flash-preview-tts';
-        const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`;
+    async speakWithGemini(text: string, apiKey: string, voiceName: string | null, rate: number, request: number, onEnd?: () => void) {
+        // Gemini TTS with prompt-based style control
+        const MODEL = 'gemini-3.8-flash-tts';
+        const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
 
         // Extract voice name
         let selectedVoice = "Aoede";
@@ -98,24 +128,17 @@ export const TtsService = {
             "Fenrir": "Say the following in an excitable and enthusiastic way.",
             "Laomedeia": "Say the following in an upbeat and positive way.",
             "Sadachbia": "Say the following in a lively and animated way.",
-            "Lysithea": "Say the following in a confident and assertive way.",
             "Kore": "Say the following in a firm and steady way.",
-            "Adhara": "Say the following in a calm and composed way.",
-            "Thebe": "Say the following in a calm and peaceful way.",
-            "Elara": "Say the following in a calm and soothing way.",
             "Orus": "Say the following in a firm and authoritative way.",
             "Aoede": "Say the following in a breezy and light way.",
             "Zephyr": "Say the following in a bright and cheerful way.",
             "Autonoe": "Say the following in a bright and clear way.",
-            "Larissa": "Say the following in a bright and engaging way.",
             "Iapetus": "Say the following in a clear and articulate way.",
             "Erinome": "Say the following in a clear and precise way.",
             "Algieba": "Say the following in a smooth and gentle way.",
             "Despina": "Say the following in a smooth and soft way.",
             "Achernar": "Say the following in a soft and tender way.",
             "Gacrux": "Say the following in a warm and friendly way.",
-            "Thalassa": "Say the following in a mellow and relaxed way.",
-            "Galatea": "Say the following in a mellow and soothing way.",
             "Charon": "Say the following in an informative and professional way.",
             "Schedar": "Say the following in an even and balanced way.",
             "Achird": "Say the following in a friendly and approachable way.",
@@ -126,14 +149,9 @@ export const TtsService = {
             "Leda": "Say the following in a youthful and energetic way."
         };
 
-        stylePrompt = voiceStyles[selectedVoice] || stylePrompt;
-
-        console.log('🎤 Gemini 2.5 TTS Request:', {
-            model: MODEL,
-            voice: selectedVoice,
-            prompt: stylePrompt,
-            textLength: text.length
-        });
+        // Un ancien réglage peut nommer une voix qui n'existe pas chez Google.
+        if (!voiceStyles[selectedVoice]) selectedVoice = "Aoede";
+        stylePrompt = voiceStyles[selectedVoice];
 
         const payload = {
             contents: [{
@@ -153,11 +171,9 @@ export const TtsService = {
             }
         };
 
-        console.log('📤 Payload:', JSON.stringify(payload, null, 2));
-
         const response = await fetch(ENDPOINT, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
             body: JSON.stringify(payload)
         });
 
@@ -168,29 +184,25 @@ export const TtsService = {
         }
 
         const data = await response.json();
-        console.log('📥 Response structure:', {
-            hasCandidates: !!data.candidates,
-            candidatesCount: data.candidates?.length,
-            firstPart: data.candidates?.[0]?.content?.parts?.[0]
-        });
-
         const part = data.candidates?.[0]?.content?.parts?.[0];
 
-        if (part?.inlineData?.mimeType?.startsWith('audio') && part?.inlineData?.data) {
-            const audioData = part.inlineData.data;
-            const audioSrc = `data:${part.inlineData.mimeType};base64,${audioData}`;
-            console.log('✅ Audio received:', {
-                mimeType: part.inlineData.mimeType,
-                dataLength: audioData.length
-            });
-            const audio = new Audio(audioSrc);
-            audio.onended = () => {
-                if (onEnd) onEnd();
-            };
-            audio.play();
-        } else {
-            console.error('❌ No audio in response:', data);
-            throw new Error("No audio data received from Gemini.");
+        const { mimeType, data: audioData } = part?.inlineData || {};
+        if (!mimeType?.startsWith('audio') || !audioData) throw new Error("No audio data received from Gemini.");
+        if (request !== lastRequest) return; // la carte a changé pendant la demande
+
+        let audioSrc = `data:${mimeType};base64,${audioData}`;
+        if (/^audio\/(l16|pcm)/i.test(mimeType)) {
+            const pcm = Uint8Array.from(atob(audioData), c => c.charCodeAt(0));
+            const sampleRate = Number(/rate=(\d+)/.exec(mimeType)?.[1]) || 24000;
+            audioSrc = URL.createObjectURL(new Blob([pcmToWav(pcm, sampleRate)], { type: 'audio/wav' }));
         }
+        const audio = new Audio(audioSrc);
+        audio.playbackRate = rate;
+        audio.onended = () => {
+            if (audioSrc.startsWith('blob:')) URL.revokeObjectURL(audioSrc);
+            if (onEnd) onEnd();
+        };
+        playing = audio;
+        await audio.play();
     }
 };

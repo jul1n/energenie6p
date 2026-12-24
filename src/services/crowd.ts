@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { useOnlineStore } from '../store/useOnlineStore';
 
 /**
  * Service to handle Crowdsourcing of QCM Distractors.
@@ -24,7 +25,7 @@ export const CrowdService = {
      * Returns a map of { QuestionText: Distractors[] } for the hits.
      */
     async checkBatch(questions: string[]): Promise<Record<string, string[]>> {
-        if (!supabase) return {};
+        if (useOnlineStore.getState().status !== 'available') return {};
 
         const results: Record<string, string[]> = {};
         const hashMap: Record<string, string> = {}; // Hash -> Original Question
@@ -64,36 +65,6 @@ export const CrowdService = {
         } catch (err) {
             console.error("CrowdService Unexpected Error:", err);
             return {};
-        }
-    },
-
-    /**
-     * Uploads new generated distractors to Supabase for others to use.
-     * Fire and Forget (don't await strictly).
-     */
-    async contributeBatch(map: Record<string, string[]>) {
-        if (!supabase) return;
-
-        try {
-            const rows = await Promise.all(Object.entries(map).map(async ([q, distractors]) => ({
-                question_hash: await hashQuestion(q),
-                question_text: q, // Optional: store clear text for auditing (if policy allows)
-                distractors: distractors,
-                count_usage: 1
-            })));
-
-            // Upsert (Insert or ignore if exists)
-            // Note: If distinct distractors exist, maybe we shouldn't overwrite? 
-            // For MVP: 'onConflict: ignore' is safest to avoid fighting over versions.
-            const { error } = await supabase
-                .from('public_distractors')
-                .upsert(rows, { onConflict: 'question_hash', ignoreDuplicates: true });
-
-            if (error) console.warn("CrowdService Contribute Error:", error);
-            else console.log(`[CrowdService] Contributed ${rows.length} QCMs to the hive mind.`);
-
-        } catch (err) {
-            console.error("CrowdService Contribute Failed:", err);
         }
     }
 };

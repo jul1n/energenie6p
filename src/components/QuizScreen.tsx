@@ -1,11 +1,11 @@
 
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Brain, CheckCircle, XCircle, Sparkles } from 'lucide-react';
-import { useDeckStore } from '../store/useDeckStore';
+import { useDeckStore, Card } from '../store/useDeckStore';
 import { AiService } from '../services/AiService';
 import { CrowdService } from '../services/crowd';
 import { useAuthStore } from '../store/useAuthStore';
-import { useSettingsStore } from '../store/useSettingsStore';
+import { hasAiKey, useSettingsStore } from '../store/useSettingsStore';
 
 interface QuizScreenProps {
     deckId: string;
@@ -13,11 +13,9 @@ interface QuizScreenProps {
 }
 
 export const QuizScreen: React.FC<QuizScreenProps> = ({ deckId, onBack }) => {
-    const { getDeck, updateCard } = useDeckStore();
+    const { getDeck, updateCard, decks } = useDeckStore();
     const { addQuizResult, addXp } = useAuthStore();
-    const { aiProviders } = useSettingsStore();
-
-    const hasAi = aiProviders.some(p => p.enabled && p.apiKey);
+    const hasAi = useSettingsStore(hasAiKey);
 
     const deck = getDeck(deckId); // Get fresh deck data
 
@@ -119,10 +117,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({ deckId, onBack }) => {
                     }
                 });
 
-                // 5. Contribute back to CrowdService (Async)
-                console.log(">> [QuizScreen] Contributing back to Collective...");
-                CrowdService.contributeBatch(distractorsMap);
-
                 setGenerationProgress(100);
                 setTimeout(() => setInitializing(false), 500);
 
@@ -148,9 +142,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({ deckId, onBack }) => {
 
         let distractors = optionsMap[currentCard.question];
 
-        // Fallback or Demo Mode
+        // Sans IA, les mauvaises réponses viennent des autres cartes : du paquet d'abord, puis des autres paquets
         if (!distractors || distractors.length < 3) {
-            distractors = ["Réponse A", "Réponse B", "Réponse C"];
+            const pick = (list: Card[]) => list.map(c => c.answer).sort(() => Math.random() - 0.5);
+            const others = [...pick(deck?.cards || []), ...pick(decks.filter(d => d.id !== deckId).flatMap(d => d.cards || []))];
+            distractors = [...new Set([...(distractors || []), ...others])].filter(a => a && a !== currentCard.answer).slice(0, 3);
         }
 
         // Always shuffle
@@ -186,6 +182,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({ deckId, onBack }) => {
     };
 
     if (!deck) return <div>Deck introuvable</div>;
+    if (questions.length === 0) {
+        return (
+            <div className="flex flex-col items-center p-6 text-center">
+                <p className="text-gray-600 dark:text-gray-300 mb-6">Ce paquet ne contient aucune carte.</p>
+                <button onClick={onBack} className="px-6 py-2 bg-gray-200 text-gray-700 rounded-xl font-bold">Retour</button>
+            </div>
+        );
+    }
 
     // Loading Splash Screen
     if (initializing) {
@@ -307,8 +311,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({ deckId, onBack }) => {
             </div>
 
             {!hasAi && (
-                <div className="text-center text-xs text-orange-500 mb-2 bg-orange-50 dark:bg-orange-900/20 py-1 px-3 rounded-full mx-auto w-fit">
-                    ⚠ Mode démo (Configurez votre clé API IA pour plus de challenge)
+                <div className="text-center text-xs text-gray-600 dark:text-gray-300 mb-2 py-1 px-3 mx-auto w-fit">
+                    Sans clé d'IA, les mauvaises réponses viennent de vos autres cartes.
                 </div>
             )}
         </div>

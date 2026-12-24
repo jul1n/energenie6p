@@ -71,15 +71,15 @@ class AiDispatcherService {
         const activeProviders = this.getSortedProviders();
 
         if (activeProviders.length === 0) {
-            throw new Error("Aucun fournisseur IA configuré.");
+            throw new Error("Aucune clé d'IA. Ajoutez la vôtre dans Paramètres, Intelligence artificielle.");
         }
 
         const errors: string[] = [];
 
         for (const provider of activeProviders) {
             try {
-                // 10s Timeout for response
-                const result = await this.withTimeout(provider.generateText(prompt), 10000, provider.id);
+                // 60 s : créer des dizaines de cartes prend plus de dix secondes
+                const result = await this.withTimeout(provider.generateText(prompt), 60000, provider.id);
 
                 this.incrementUsage(feature);
                 return result;
@@ -90,7 +90,7 @@ class AiDispatcherService {
             }
         }
 
-        throw new Error(`Échec de tous les fournisseurs IA:\n${errors.join('\n')}`);
+        throw new Error(`L'IA n'a pas répondu :\n${errors.join('\n')}`);
     }
 
     async generateJson(prompt: string, schemaDescription: string = "JSON"): Promise<any> {

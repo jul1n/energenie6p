@@ -1,8 +1,9 @@
 
 import React, { useState } from 'react';
 import { useDeckStore } from '../store/useDeckStore';
-import { useSettingsStore } from '../store/useSettingsStore';
-import { X, Sparkles, AlertCircle } from 'lucide-react';
+import { hasAiKey, useSettingsStore } from '../store/useSettingsStore';
+import { X, Sparkles } from 'lucide-react';
+import { AiKeyPanel } from './AiKeyPanel';
 import { AiService } from '../services/AiService';
 
 interface AiDeckGeneratorModalProps {
@@ -12,7 +13,7 @@ interface AiDeckGeneratorModalProps {
 
 export const AiDeckGeneratorModal: React.FC<AiDeckGeneratorModalProps> = ({ isOpen, onClose }) => {
     const { addDeck } = useDeckStore();
-    const { aiProviders } = useSettingsStore();
+    const hasAi = useSettingsStore(hasAiKey);
 
     const [topic, setTopic] = useState('');
     const [count, setCount] = useState(10);
@@ -25,14 +26,6 @@ export const AiDeckGeneratorModal: React.FC<AiDeckGeneratorModalProps> = ({ isOp
 
     const handleGenerate = async () => {
         if (!topic.trim()) return;
-
-        // Basic check if any provider is enabled
-        const hasEnabledProvider = aiProviders.some(p => p.enabled && p.apiKey);
-
-        if (!hasEnabledProvider) {
-            alert("Aucun fournisseur IA configuré. Veuillez ajouter une clé API dans les paramètres.");
-            return;
-        }
 
         setIsGenerating(true);
         setLogs([]);
@@ -55,7 +48,7 @@ export const AiDeckGeneratorModal: React.FC<AiDeckGeneratorModalProps> = ({ isOp
                 cards: result.cards
             });
 
-            addLog(">> Sauvegarde terminée !");
+            addLog(">> Sauvegarde terminée ! Vérifiez les faits importants : l'IA peut se tromper.");
             setTimeout(() => {
                 onClose();
                 setTopic('');
@@ -72,7 +65,7 @@ export const AiDeckGeneratorModal: React.FC<AiDeckGeneratorModalProps> = ({ isOp
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
-            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-lg overflow-hidden border border-gray-100 dark:border-gray-700">
+            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto border border-gray-100 dark:border-gray-700">
 
                 {/* Header */}
                 <div className="flex justify-between items-center p-4 border-b border-gray-100 dark:border-gray-700 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-800">
@@ -90,12 +83,7 @@ export const AiDeckGeneratorModal: React.FC<AiDeckGeneratorModalProps> = ({ isOp
                 {/* Body */}
                 <div className="p-6 space-y-4">
 
-                    {!aiProviders.some(p => p.enabled && p.apiKey) && (
-                        <div className="flex items-start gap-3 p-3 bg-amber-50 text-amber-800 rounded-lg text-sm border border-amber-200">
-                            <AlertCircle size={18} className="mt-0.5 shrink-0" />
-                            <p>Aucune clé API configurée. Allez dans <b>Paramètres</b> pour activer un fournisseur (Groq, Gemini, etc.).</p>
-                        </div>
-                    )}
+                    <AiKeyPanel />
 
                     <div>
                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Sujet du Deck</label>
@@ -146,8 +134,8 @@ export const AiDeckGeneratorModal: React.FC<AiDeckGeneratorModalProps> = ({ isOp
                 <div className="p-6 border-t dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 shrink-0">
                     <button
                         onClick={handleGenerate}
-                        disabled={isGenerating || !topic.trim()}
-                        className={`w-full py-4 rounded-xl font-bold text-lg shadow-lg flex items-center justify-center gap-2 transition-all ${isGenerating || !topic.trim()
+                        disabled={isGenerating || !topic.trim() || !hasAi}
+                        className={`w-full py-4 rounded-xl font-bold text-lg shadow-lg flex items-center justify-center gap-2 transition-all ${isGenerating || !topic.trim() || !hasAi
                             ? 'bg-gray-300 dark:bg-gray-700 text-gray-500 cursor-not-allowed'
                             : 'bg-[#5865F2] hover:bg-[#4752C4] text-white hover:scale-[1.02] hover:shadow-xl active:scale-95'
                             }`}
@@ -164,11 +152,6 @@ export const AiDeckGeneratorModal: React.FC<AiDeckGeneratorModalProps> = ({ isOp
                             </>
                         )}
                     </button>
-                    {!aiProviders.some(p => p.enabled && p.apiKey) && (
-                        <p className="text-center text-xs text-gray-400 mt-2">
-                            Aucun fournisseur IA activé
-                        </p>
-                    )}
                 </div>
             </div>
         </div>

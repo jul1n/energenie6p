@@ -6,7 +6,7 @@ import { useSettingsStore } from '../store/useSettingsStore'; // [NEW]
 
 import { TtsService } from '../services/tts-service';
 import { Flashcard } from './Flashcard';
-import { calculateSm2 } from '../core/sm2';
+import { calculateSm2, formatInterval, GRADES, gradeFromKey } from '../core/sm2';
 
 interface ReviewScreenProps {
     deckId: string;
@@ -64,7 +64,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ deckId, mode = 'stan
     // Keyboard Shortcuts
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (finished) return;
+            if (finished || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
 
             // Flip / Space
             if (e.code === 'Space' || e.key === 'w' || e.key === 'z') { // z for azerty gamers
@@ -73,10 +73,8 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ deckId, mode = 'stan
 
             // Grading (Only if flipped)
             if (isFlipped) {
-                if (e.key === '1') handleNext(0); // Fail
-                if (e.key === '2' || e.key === 'a' || e.key === 'q') handleNext(1); // Hard
-                if (e.key === '3' || e.key === 's') handleNext(3); // Good
-                if (e.key === '4' || e.key === 'd') handleNext(5); // Easy
+                const grade = gradeFromKey(e.key);
+                if (grade !== null) handleNext(grade);
             }
         };
 
@@ -120,11 +118,13 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ deckId, mode = 'stan
         // ... (Keep existing empty state)
         return (
             <div className="flex flex-col items-center justify-center h-full p-6 text-center">
-                <h2 className="text-xl font-bold text-gray-800 mb-2">Oups !</h2>
+                <h2 className="text-xl font-bold text-gray-800 dark:text-white mb-2">{mode === 'cramming' ? 'Oups !' : 'À jour !'}</h2>
                 <p className="text-gray-500 mb-6">
                     {mode === 'difficult'
                         ? 'Aucune carte difficile trouvée ! 🎉 Tu maîtrises tout.'
-                        : 'Ce paquet est vide ou introuvable.'}
+                        : mode === 'standard'
+                            ? "Rien à revoir pour l'instant dans ce paquet. « Urgence » permet de tout revoir sans changer les dates."
+                            : 'Ce paquet est vide ou introuvable.'}
                 </p>
                 <button onClick={onBack} className="px-6 py-2 bg-gray-200 text-gray-700 rounded-xl font-bold">Retour</button>
             </div>
@@ -133,6 +133,12 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ deckId, mode = 'stan
 
     const currentCard = cards[index];
 
+    const delay = (quality: number) => isUrgencyMode ? '' : formatInterval(calculateSm2({
+        interval: currentCard.interval || 0,
+        repetition: currentCard.repetition || 0,
+        easeFactor: currentCard.easeFactor || 2.5,
+    }, quality).interval);
+
     const handleNext = (quality: number) => {
         TtsService.cancel();
 
@@ -140,7 +146,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ deckId, mode = 'stan
         let points = 10;
         let newStreak = sessionStreak;
 
-        if (quality >= 4) points += 5;
+        if (quality === GRADES.easy) points += 5;
         if (quality >= 3) {
             newStreak++;
             setSessionStreak(newStreak);
@@ -167,7 +173,10 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ deckId, mode = 'stan
             const updatedCard = {
                 ...currentCard,
                 ...newState,
-                dueDate: nextReview.toISOString()
+                dueDate: nextReview.toISOString(),
+                reviewedAt: new Date().toISOString(),
+                // Une carte venue d'energenie6-srs-web-lite porte un journal : il doit rester complet.
+                ...(currentCard.log ? { log: [...currentCard.log, [Date.now(), quality < 3 ? 1 : quality - 1] as [number, number]] } : {})
             };
 
             // Update local state (Optimistic)
@@ -275,19 +284,19 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ deckId, mode = 'stan
             {isFlipped ? (
                 <>
                     <div className="grid grid-cols-4 gap-2 animate-slide-up">
-                        <GradeBtn label="À Revoir (1)" color="bg-red-100 text-red-600 border-red-200" onClick={() => handleNext(0)} sub="< 1m" />
-                        <GradeBtn label="Dur (2)" color="bg-orange-100 text-orange-600 border-orange-200" onClick={() => handleNext(1)} sub="2j" />
-                        <GradeBtn label="Bien (3)" color="bg-green-100 text-green-600 border-green-200" onClick={() => handleNext(3)} sub="4j" />
-                        <GradeBtn label="Facile (4)" color="bg-cyan-100 text-cyan-600 border-cyan-200" onClick={() => handleNext(5)} sub="7j" />
+                        <GradeBtn label="À Revoir (1)" color="bg-red-100 text-red-600 border-red-200" onClick={() => handleNext(GRADES.again)} sub={delay(GRADES.again)} />
+                        <GradeBtn label="Dur (2)" color="bg-orange-100 text-orange-600 border-orange-200" onClick={() => handleNext(GRADES.hard)} sub={delay(GRADES.hard)} />
+                        <GradeBtn label="Bien (3)" color="bg-green-100 text-green-600 border-green-200" onClick={() => handleNext(GRADES.good)} sub={delay(GRADES.good)} />
+                        <GradeBtn label="Facile (4)" color="bg-cyan-100 text-cyan-600 border-cyan-200" onClick={() => handleNext(GRADES.easy)} sub={delay(GRADES.easy)} />
                     </div>
                     <div className="text-center mt-2 text-xs text-gray-400 dark:text-gray-500 font-mono hidden md:block">
                         Raccourcis Clavier: 1 - 2 - 3 - 4
                     </div>
                 </>
             ) : (
-                <div className="text-center text-gray-400 dark:text-gray-500 text-sm italic">
-                    Tape sur la carte ou <span className="font-bold border border-gray-300 dark:border-gray-600 rounded px-1">Espace</span> pour voir la réponse
-                </div>
+                <button onClick={() => setIsFlipped(true)} className="w-full py-3 text-center text-gray-600 dark:text-gray-300 text-sm">
+                    Voir la réponse (carte ou <span className="font-bold border border-gray-300 dark:border-gray-600 rounded px-1">Espace</span>)
+                </button>
             )}
         </div>
     );

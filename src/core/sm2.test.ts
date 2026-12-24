@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculateSm2 } from './sm2';
+import { calculateSm2, formatInterval, GRADES, gradeFromKey } from './sm2';
 
 describe('SM2 Algorithm', () => {
     it('should initialize a new card correctly', () => {
@@ -39,5 +39,27 @@ describe('SM2 Algorithm', () => {
         const state = { interval: 6, repetition: 2, easeFactor: 1.3 };
         const newState = calculateSm2(state, 0); // Worst rating
         expect(newState.easeFactor).toBe(1.3);
+    });
+});
+
+describe('Boutons de révision', () => {
+    it('Dur, Bien et Facile valent 3, 4 et 5, au clavier aussi', () => {
+        expect(GRADES).toEqual({ again: 0, hard: 3, good: 4, easy: 5 });
+        expect(['1', '2', '3', '4'].map(gradeFromKey)).toEqual([0, 3, 4, 5]);
+        expect(['a', 'q', 's', 'd'].map(gradeFromKey)).toEqual([3, 3, 4, 5]);
+        expect(gradeFromKey('x')).toBeNull();
+    });
+
+    it("« Dur » ne remet pas à zéro une carte sue avec effort", () => {
+        const known = { interval: 60, repetition: 5, easeFactor: 2.5 };
+        const [hard, good, easy] = [GRADES.hard, GRADES.good, GRADES.easy].map(g => calculateSm2(known, g));
+        expect(hard.repetition).toBe(6);
+        expect(hard.interval).toBeGreaterThan(60);
+        expect(hard.interval).toBeLessThan(good.interval);
+        expect(good.interval).toBeLessThan(easy.interval);
+    });
+
+    it('affiche le délai en clair', () => {
+        expect([1, 45, 400, 800].map(formatInterval)).toEqual(['1 j', '2 mois', '1,1 an', '2,2 ans']);
     });
 });

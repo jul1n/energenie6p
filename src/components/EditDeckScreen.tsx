@@ -8,12 +8,13 @@ interface EditDeckScreenProps {
 }
 
 export const EditDeckScreen: React.FC<EditDeckScreenProps> = ({ deckId, onBack }) => {
-    const { updateDeck } = useDeckStore(); // We don't need getDeck if we use selector
+    const { editDeck } = useDeckStore(); // We don't need getDeck if we use selector
     const deck = useDeckStore(state => state.decks.find(d => d.id === deckId));
 
     // Local state
     const [title, setTitle] = useState(deck?.title || '');
     const [cards, setCards] = useState<Card[]>(deck?.cards || []);
+    const [initialCards] = useState<Card[]>(deck?.cards || []);
 
     const [editingCardId, setEditingCardId] = useState<string | null>(null);
     const [editQuestion, setEditQuestion] = useState('');
@@ -40,7 +41,7 @@ export const EditDeckScreen: React.FC<EditDeckScreenProps> = ({ deckId, onBack }
     if (!deck) return <div>Deck introuvable</div>;
 
     const handleSaveDeck = () => {
-        updateDeck(deckId, { title, cards });
+        editDeck(deckId, title, cards, initialCards);
         onBack();
     };
 
