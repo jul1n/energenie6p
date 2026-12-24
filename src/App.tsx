@@ -372,7 +372,7 @@ function App() {
     return (
         <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20 transition-colors duration-300">
             {/* Header */}
-            <header className="bg-white dark:bg-gray-800 sticky top-0 z-10 px-6 py-4 shadow-sm flex justify-between items-center transition-colors">
+            <header className="bg-white dark:bg-gray-800 sticky top-0 z-10 px-3 sm:px-6 py-3 sm:py-4 shadow-sm flex flex-wrap justify-between items-center gap-x-4 gap-y-2 transition-colors">
                 <div>
                     <h1 className="text-xl font-bold flex items-center gap-2 text-gray-900 dark:text-white">
                         <Zap className="text-primary fill-current" size={24} />
@@ -382,7 +382,7 @@ function App() {
                                 onClick={() => setShowLevelModal(true)}
                                 className="flex items-center gap-1 ml-2 bg-yellow-100 dark:bg-yellow-900/30 px-2 py-0.5 rounded-full border border-yellow-200 dark:border-yellow-700 hover:scale-105 transition-transform"
                             >
-                                <span className="text-xs font-bold text-yellow-700 dark:text-yellow-400">Lv {user.stats.level}</span>
+                                <span className="whitespace-nowrap text-xs font-bold text-yellow-800 dark:text-yellow-400">Lv {user.stats.level}</span>
                             </button>
                         )}
                         <span className="text-xs font-normal text-gray-500 dark:text-gray-400 hidden sm:inline"> | EnerGénie6P</span>
@@ -445,6 +445,7 @@ function App() {
                     {/* Avatar with Click to Change */}
                     <button
                         onClick={() => setShowProfileModal(true)}
+                        aria-label="Mon profil"
                         className="relative group"
                     >
                         <img src={user?.avatar} alt="Avatar" className="w-10 h-10 rounded-full bg-gray-200 border-2 border-white shadow-sm object-cover group-hover:opacity-80" />
@@ -486,6 +487,7 @@ function App() {
                         <div className="flex items-center gap-3">
                             <button
                                 onClick={() => setView('store')}
+                                aria-label="Ajouter du contenu"
                                 className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold shadow-lg shadow-primary/30 active:scale-95 transition-all"
                             >
                                 <Plus size={20} />
@@ -509,7 +511,7 @@ function App() {
                                     }`}>
                                     {deck.title.charAt(0)}
                                 </div>
-                                <div className="bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded-md text-xs font-bold text-gray-500 dark:text-gray-300">
+                                <div className="bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded-md text-xs font-bold text-gray-600 dark:text-gray-300">
                                     {deck.cardCount} {t.cards}
                                 </div>
                             </div>
@@ -517,7 +519,7 @@ function App() {
                             <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1 leading-tight group-hover:text-primary transition-colors line-clamp-1">
                                 {deck.title}
                             </h3>
-                            <p className="text-sm text-gray-400 line-clamp-2 mb-4 h-10">
+                            <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-2 mb-4 h-10">
                                 {deck.description}
                             </p>
 
@@ -607,6 +609,8 @@ function App() {
                                 {/* RIGHT: More Options (3 Dots) */}
                                 <div className="relative">
                                     <button
+                                        aria-label={`Actions du paquet ${deck.title}`}
+                                        aria-expanded={activeDeckMenuId === deck.id}
                                         className={`p-2 rounded-full transition-colors ${activeDeckMenuId === deck.id
                                             ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100'
                                             : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
