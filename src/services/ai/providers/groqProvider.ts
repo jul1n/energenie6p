@@ -22,7 +22,7 @@ export class GroqProvider implements AiProvider {
             },
             body: JSON.stringify({
                 messages: [{ role: "user", content: prompt }],
-                model: config.models.primary || "llama-3.1-8b-instant",
+                model: config.models.primary || "openai/gpt-oss-20b",
                 temperature: 0.7
             })
         });

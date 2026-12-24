@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Upload, FileText, Loader2, Save } from 'lucide-react';
 import { extractTextFromPdf } from '../services/pdf-service';
-import { generateFlashcardsFromText, GeneratedCard } from '../services/llm-service';
+import { generateFlashcardsFromText, GeneratedCard, MAX_TEXT_LENGTH } from '../services/llm-service';
 import { useDeckStore, Card } from '../store/useDeckStore';
 
 
-import { useSettingsStore } from '../store/useSettingsStore';
+import { hasAiKey, useSettingsStore } from '../store/useSettingsStore';
+import { AiKeyPanel } from './AiKeyPanel';
 
 interface PdfImportScreenProps {
     onBack: () => void;
@@ -20,10 +21,8 @@ export const PdfImportScreen: React.FC<PdfImportScreenProps> = ({ onBack, onComp
     const [isGenerating, setIsGenerating] = useState(false);
     const [generatedCards, setGeneratedCards] = useState<GeneratedCard[]>([]);
 
-    // Use key from store
-    const { geminiApiKey } = useSettingsStore();
-    // Fallback if store is empty (should not happen with default, but good for safety)
-    const apiKey = geminiApiKey || '';
+    const hasAi = useSettingsStore(hasAiKey);
+    const [readShare, setReadShare] = useState(100); // part du document lue par l'IA, en %
     const [cardCount, setCardCount] = useState(20);
 
     // Form for new deck
@@ -62,7 +61,7 @@ export const PdfImportScreen: React.FC<PdfImportScreenProps> = ({ onBack, onComp
             const selectedFile = e.target.files[0];
             setFile(selectedFile);
             setDeckTitle(selectedFile.name.replace('.pdf', '')); // Default title
-            setDeckDescription(`Flashcards generated from ${selectedFile.name}`);
+            setDeckDescription(`Créé par IA à partir de ${selectedFile.name}`);
 
             // Auto start extraction? Let's wait for user confirmation or just do it.
             // Let's do it immediately for better UX
@@ -78,8 +77,8 @@ export const PdfImportScreen: React.FC<PdfImportScreenProps> = ({ onBack, onComp
             setIsExtracting(false);
 
             setIsGenerating(true);
-            // Pass API key here
-            const cards = await generateFlashcardsFromText(text, apiKey, cardCount);
+            setReadShare(Math.min(100, Math.ceil((MAX_TEXT_LENGTH / Math.max(1, text.length)) * 100)));
+            const cards = await generateFlashcardsFromText(text, cardCount);
             setGeneratedCards(cards);
             setIsGenerating(false);
 
@@ -87,7 +86,7 @@ export const PdfImportScreen: React.FC<PdfImportScreenProps> = ({ onBack, onComp
         } catch (error: any) {
             console.error(error);
             const errorMessage = error?.message || "Erreur inconnue";
-            alert(`Erreur Gemini: ${errorMessage}\n\nVérifiez:\n1. Que la clé API est valide\n2. Que l'API "Generative Language API" est activée sur Google Cloud Console\n3. Qu'il n'y a pas de restrictions d'IP/Referer bloquantes`);
+            alert(`Création des cartes impossible : ${errorMessage}`);
             setStep(1);
             setIsExtracting(false);
             setIsGenerating(false);
@@ -162,35 +161,28 @@ export const PdfImportScreen: React.FC<PdfImportScreenProps> = ({ onBack, onComp
                             </div>
                         </div>
 
-                        {/* Hidden API Key Input if hardcoded, or expose if needed. User asked to "not ask for key". */}
-                        {/* We set a default key in state initialization or hardcode it in service call. */}
-                        {/* For safety, let's keep the input but pre-fill it if we have it, or hide it. */}
-                        {/* User said: "il faut aussi que l'on demande pas la clé api qu'elle soit enregistrée pour tous les utilisateurs" */}
-                        {/* We will hide this section if we set a default key constant */}
-
-                        {/* 
-                        <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
-                            <label className="block text-sm font-bold text-gray-700 mb-1">Clé API Gemini (Optionnel)</label>
-                            <input ... />
+                        <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
+                            <AiKeyPanel />
                         </div>
-                        */}
-                        {/* HIdden for now as per request. Ideally we inject it from env or constant. */}
 
-                        <div className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-3xl p-10 bg-white hover:border-primary transition-colors cursor-pointer"
+                        <button
+                            type="button"
+                            disabled={!hasAi}
+                            className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-3xl p-10 bg-white hover:border-primary transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                             onClick={() => fileInputRef.current?.click()}>
-                            <input
-                                type="file"
-                                accept=".pdf"
-                                className="hidden"
-                                ref={fileInputRef}
-                                onChange={handleFileChange}
-                            />
                             <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mb-6">
                                 <Upload className="text-primary" size={40} />
                             </div>
-                            <h2 className="text-xl font-bold text-gray-800 mb-2">Dépose ton PDF ici</h2>
-                            <p className="text-gray-400">ou clique pour parcourir</p>
-                        </div>
+                            <span className="text-xl font-bold text-gray-800 mb-2">Choisir un PDF</span>
+                            <span className="text-gray-600">{hasAi ? "Son texte sera envoyé au fournisseur de votre clé" : "Ajoutez d'abord votre clé d'IA ci-dessus"}</span>
+                        </button>
+                        <input
+                            type="file"
+                            accept=".pdf"
+                            className="hidden"
+                            ref={fileInputRef}
+                            onChange={handleFileChange}
+                        />
                     </div>
                 )}
 
@@ -234,6 +226,10 @@ export const PdfImportScreen: React.FC<PdfImportScreenProps> = ({ onBack, onComp
                         </div>
 
                         <h3 className="font-bold text-gray-600 mb-3 ml-1">{generatedCards.length} Cartes Générées</h3>
+                        <p className="text-sm text-gray-600 dark:text-gray-300 mb-3 ml-1">
+                            Relisez-les : l'IA peut se tromper.
+                            {readShare < 100 && ` Le document est long : seul le début (environ ${readShare} %) a été lu.`}
+                        </p>
 
                         <div className="space-y-3 mb-8">
                             {generatedCards.map((card, idx) => (

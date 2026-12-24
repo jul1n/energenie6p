@@ -3,10 +3,15 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { TtsService } from '../services/tts-service';
 import { useTranslation } from '../i18n/translations';
 import { useCloudStore } from '../store/useCloudStore';
+import { useAuthStore } from '../store/useAuthStore';
+import { useOnlineStore } from '../store/useOnlineStore';
 import { NotificationService } from '../services/notification-service';
+import { AiKeyPanel } from './AiKeyPanel';
+import { BackupPanel } from './BackupPanel';
+import { OfflineNotice } from './OfflineNotice';
 import {
     ArrowLeft, Moon, Sun, Bell, Volume2, Database, UploadCloud, DownloadCloud,
-    RotateCw, Monitor, Keyboard, CheckCircle, AlertTriangle, Clock, Globe, Languages, Calendar
+    RotateCw, Monitor, Keyboard, CheckCircle, AlertTriangle, Clock, Globe, Languages, Calendar, HardDrive, Sparkles
 } from 'lucide-react';
 
 interface SettingsScreenProps {
@@ -17,13 +22,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
     const {
         ttsEnabled, ttsVoice, ttsSpeed,
         gamerMode, darkMode, language,
-        setValues
+        setValues, aiProviders
     } = useSettingsStore();
+    const hasGeminiKey = aiProviders.some(p => p.id === 'gemini' && p.apiKey);
 
     const t = useTranslation(language);
 
     // Cloud
-    const { uploadData, downloadData, lastSyncTime, isSyncing, error: cloudError } = useCloudStore();
+    const { uploadData, downloadData, undoRestore, copyDate, lastSyncTime, isSyncing, error: cloudError } = useCloudStore();
+    const online = useOnlineStore(s => s.status === 'available');
+    const user = useAuthStore(s => s.user);
 
     // Voices
     const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
@@ -190,6 +198,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
                                     </button>
                                 )}
                             </div>
+
+                            <p className="text-sm text-gray-600 dark:text-gray-300">
+                                Le rappel ne sonne que si cette page reste ouverte. Pour un rappel sûr, utilisez l'agenda de votre appareil.
+                            </p>
 
                             {/* Reminder */}
                             <div className="flex flex-col gap-2">
@@ -373,6 +385,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
                                             <p className="text-sm text-purple-700 dark:text-purple-300 mt-1">
                                                 Utilise l'intelligence artificielle de Google. Choisissez le timbre de voix ci-dessous.
                                             </p>
+                                            {!hasGeminiKey && (
+                                                <p className="text-sm font-bold text-purple-900 dark:text-purple-100 mt-1">
+                                                    Il faut une clé Gemini, à saisir plus bas dans « Intelligence artificielle ». Sans elle, la voix du navigateur est utilisée.
+                                                </p>
+                                            )}
                                         </div>
                                     </div>
 
@@ -389,20 +406,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
                                                 <option value="Gemini: Fenrir">Fenrir (Excitable)</option>
                                                 <option value="Gemini: Laomedeia">Laomedeia (Upbeat)</option>
                                                 <option value="Gemini: Sadachbia">Sadachbia (Lively)</option>
-                                                <option value="Gemini: Lysithea">Lysithea (Confident)</option>
                                             </optgroup>
                                             <optgroup label="😌 Calmes & Posées">
                                                 <option value="Gemini: Kore">Kore (Firm)</option>
-                                                <option value="Gemini: Adhara">Adhara (Calm)</option>
-                                                <option value="Gemini: Thebe">Thebe (Calm)</option>
-                                                <option value="Gemini: Elara">Elara (Calm)</option>
                                                 <option value="Gemini: Orus">Orus (Firm)</option>
                                             </optgroup>
                                             <optgroup label="✨ Claires & Brillantes">
                                                 <option value="Gemini: Aoede">Aoede (Breezy) ⭐</option>
                                                 <option value="Gemini: Zephyr">Zephyr (Bright)</option>
                                                 <option value="Gemini: Autonoe">Autonoe (Bright)</option>
-                                                <option value="Gemini: Larissa">Larissa (Bright)</option>
                                                 <option value="Gemini: Iapetus">Iapetus (Clear)</option>
                                                 <option value="Gemini: Erinome">Erinome (Clear)</option>
                                             </optgroup>
@@ -411,8 +423,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
                                                 <option value="Gemini: Despina">Despina (Smooth)</option>
                                                 <option value="Gemini: Achernar">Achernar (Soft)</option>
                                                 <option value="Gemini: Gacrux">Gacrux (Warm)</option>
-                                                <option value="Gemini: Thalassa">Thalassa (Mellow)</option>
-                                                <option value="Gemini: Galatea">Galatea (Mellow)</option>
                                             </optgroup>
                                             <optgroup label="🎙️ Professionnelles">
                                                 <option value="Gemini: Charon">Charon (Informative)</option>
@@ -457,41 +467,82 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
                         </div>
                     </section>
 
-                    {/* --- 4. CLOUD SYNC --- */}
+                    {/* --- 4. IA --- */}
+                    <section className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+                        <h2 className="text-lg font-bold text-gray-800 dark:text-white mb-2 flex items-center gap-2">
+                            <Sparkles size={20} className="text-purple-500" />
+                            Intelligence artificielle
+                        </h2>
+                        <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
+                            Avec votre propre clé, l'IA crée des cartes à partir d'un sujet ou d'un PDF, traduit un paquet, prépare les mauvaises réponses du quiz et lit les cartes (Gemini). Sans clé, tout le reste fonctionne.
+                        </p>
+                        <AiKeyPanel />
+                    </section>
+
+                    {/* --- 5. BACKUP FILE --- */}
+                    <section className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+                        <h2 className="text-lg font-bold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
+                            <HardDrive size={20} className="text-emerald-600" />
+                            Ma progression dans un fichier
+                        </h2>
+                        <BackupPanel />
+                    </section>
+
+                    {/* --- 6. CLOUD SYNC --- */}
                     <section className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
                         <h2 className="text-lg font-bold text-gray-800 dark:text-white mb-6 flex items-center gap-2">
                             <Database size={20} className="text-blue-500" />
-                            Sauvegarde Cloud
+                            Sauvegarde en ligne
                         </h2>
 
-                        {cloudError && (
-                            <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm mb-4 font-bold border border-red-100">
-                                ⚠️ {cloudError}
-                            </div>
+                        <OfflineNotice />
+
+                        {online && user?.isGuest && (
+                            <p className="text-sm text-gray-600 dark:text-gray-300">
+                                Le mode invité garde tout dans ce navigateur. Pour sauvegarder en ligne, déconnectez-vous puis créez un compte : vos paquets vous suivront.
+                            </p>
                         )}
 
-                        <div className="flex gap-3">
-                            <button
-                                onClick={() => uploadData(false)}
-                                disabled={isSyncing}
-                                className={`flex-1 font-bold py-3 rounded-xl shadow-lg shadow-blue-200 dark:shadow-none transition-all flex items-center justify-center gap-2 ${isSyncing ? 'bg-gray-300 cursor-not-allowed text-gray-500' : 'bg-blue-500 text-white hover:bg-blue-600 hover:scale-105 active:scale-95'}`}
-                            >
-                                {isSyncing ? <RotateCw className="animate-spin" size={18} /> : <UploadCloud size={18} />}
-                                Sauvegarder
+                        {online && !user?.isGuest && (
+                            <>
+                                {cloudError && (
+                                    <div role="alert" className="bg-red-50 text-red-600 p-3 rounded-lg text-sm mb-4 font-bold border border-red-100">
+                                        ⚠️ {cloudError}
+                                    </div>
+                                )}
+                                <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
+                                    « Synchroniser » réunit cet appareil et la version en ligne : la révision la plus récente de chaque carte est gardée. « Restaurer » remplace les paquets d'ici par ceux en ligne, après confirmation.
+                                </p>
+                                <div className="flex gap-3">
+                                    <button
+                                        onClick={() => uploadData(false)}
+                                        disabled={isSyncing}
+                                        className={`flex-1 font-bold py-3 rounded-xl shadow-lg shadow-blue-200 dark:shadow-none transition-all flex items-center justify-center gap-2 ${isSyncing ? 'bg-gray-300 cursor-not-allowed text-gray-500' : 'bg-blue-500 text-white hover:bg-blue-600 hover:scale-105 active:scale-95'}`}
+                                    >
+                                        {isSyncing ? <RotateCw className="animate-spin" size={18} /> : <UploadCloud size={18} />}
+                                        Synchroniser
+                                    </button>
+                                    <button
+                                        onClick={downloadData}
+                                        disabled={isSyncing}
+                                        className="flex-1 font-bold py-3 rounded-xl border-2 border-blue-500 text-blue-600 dark:text-blue-400 dark:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all flex items-center justify-center gap-2"
+                                    >
+                                        {isSyncing ? <RotateCw className="animate-spin" size={18} /> : <DownloadCloud size={18} />}
+                                        Restaurer
+                                    </button>
+                                </div>
+                                {lastSyncTime && (
+                                    <p className="text-xs text-center text-gray-500 dark:text-gray-400 mt-2">
+                                        Dernière synchro : {lastSyncTime}
+                                    </p>
+                                )}
+                            </>
+                        )}
+
+                        {copyDate && (
+                            <button onClick={undoRestore} className="mt-4 text-sm font-bold text-blue-700 dark:text-blue-300 underline">
+                                Retrouver mes paquets d'avant la restauration du {new Date(copyDate).toLocaleString()}
                             </button>
-                            <button
-                                onClick={downloadData}
-                                disabled={isSyncing}
-                                className="flex-1 font-bold py-3 rounded-xl border-2 border-blue-500 text-blue-600 dark:text-blue-400 dark:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all flex items-center justify-center gap-2"
-                            >
-                                {isSyncing ? <RotateCw className="animate-spin" size={18} /> : <DownloadCloud size={18} />}
-                                Restaurer
-                            </button>
-                        </div>
-                        {lastSyncTime && (
-                            <p className="text-xs text-center text-gray-400 mt-2">
-                                Dernière synchro : {lastSyncTime}
-                            </p>
                         )}
                     </section>
 

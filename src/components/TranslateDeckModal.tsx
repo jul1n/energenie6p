@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { X, Languages, Loader2, Check } from 'lucide-react';
 import { Deck } from '../store/useDeckStore';
 import { AiService } from '../services/AiService';
+import { hasAiKey, useSettingsStore } from '../store/useSettingsStore';
+import { AiKeyPanel } from './AiKeyPanel';
 
 interface TranslateDeckModalProps {
     deck: Deck;
@@ -12,6 +14,7 @@ interface TranslateDeckModalProps {
 export const TranslateDeckModal: React.FC<TranslateDeckModalProps> = ({ deck, onClose, onTranslated }) => {
     const [targetLang, setTargetLang] = useState('Anglais');
     const [loading, setLoading] = useState(false);
+    const hasAi = useSettingsStore(hasAiKey);
 
     const languages = [
         "Anglais", "Espagnol", "Allemand", "Italien",
@@ -38,10 +41,15 @@ export const TranslateDeckModal: React.FC<TranslateDeckModalProps> = ({ deck, on
                     id: Math.random().toString(36).substring(2, 9),
                     question: c.question,
                     answer: c.answer,
+                    distractors: undefined, // dans l'ancienne langue
+                    log: undefined,
+                    reviewedAt: undefined,
+                    dueDate: undefined,
                     interval: 0,
                     repetition: 0,
                     easeFactor: 2.5
                 })),
+                cardCount: translatedCards.length,
                 mastery: 0
             };
 
@@ -57,7 +65,7 @@ export const TranslateDeckModal: React.FC<TranslateDeckModalProps> = ({ deck, on
 
     return (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md max-h-[90vh] shadow-2xl overflow-y-auto animate-in fade-in zoom-in duration-200">
 
                 {/* Header */}
                 <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white relative">
@@ -80,6 +88,10 @@ export const TranslateDeckModal: React.FC<TranslateDeckModalProps> = ({ deck, on
 
                 {/* Content */}
                 <div className="p-6 space-y-6">
+                    <AiKeyPanel />
+                    {(deck.cards?.length || 0) > 50 && (
+                        <p className="text-sm text-gray-600 dark:text-gray-300">Seules les 50 premières cartes seront traduites.</p>
+                    )}
                     <div>
                         <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">
                             Langue cible
@@ -103,7 +115,7 @@ export const TranslateDeckModal: React.FC<TranslateDeckModalProps> = ({ deck, on
 
                     <button
                         onClick={handleTranslate}
-                        disabled={loading}
+                        disabled={loading || !hasAi}
                         className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/30 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                     >
                         {loading ? (

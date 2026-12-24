@@ -16,7 +16,7 @@ export class GeminiProvider implements AiProvider {
         if (!config?.apiKey) throw new Error("Gemini API Key missing");
 
         const genAI = new GoogleGenerativeAI(config.apiKey);
-        const model = genAI.getGenerativeModel({ model: config.models.primary || "gemini-1.5-flash" });
+        const model = genAI.getGenerativeModel({ model: config.models.primary || "gemini-flash-latest" });
 
         const result = await model.generateContent(prompt);
         const response = result.response;

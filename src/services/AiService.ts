@@ -46,34 +46,6 @@ export const AiService = {
     },
 
     /**
-     * Generates distractors for a single card.
-     */
-    generateDistractors: async (question: string, answer: string, context: string = "Culture générale"): Promise<string[]> => {
-        const prompt = `
-        Tu es un professeur expert en création de QCM.
-        Sujet: ${context}
-        Question: "${question}"
-        Bonne réponse: "${answer}"
-        
-        Tâche: Génère 3 mauvaises réponses (distracteurs) crédibles mais clairement fausses.
-        
-        Format de réponse attendu: Une liste de 3 chaines de caractères séparées par des pipes "|". Rien d'autre.
-        Exemple: Mauvaise Reponse 1|Mauvaise Reponse 2|Mauvaise Reponse 3
-        `;
-
-        try {
-            // Using generateText because the format is simple pipe-separated
-            const text = await AiDispatcher.generateText(prompt, 'generate_distractors');
-            const distractors = text.trim().split('|').map(s => s.trim()).filter(s => s.length > 0);
-
-            if (distractors.length < 3) return ["Option A", "Option B", "Option C"];
-            return distractors.slice(0, 3);
-        } catch (error) {
-            return ["Option 1", "Option 2", "Option 3"];
-        }
-    },
-
-    /**
      * Generates a full deck.
      */
     generateDeck: async (topic: string, count: number = 10): Promise<{ title: string, cards: any[] }> => {
