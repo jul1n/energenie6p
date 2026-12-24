@@ -6,7 +6,7 @@ import { useCloudStore } from '../store/useCloudStore';
 import { NotificationService } from '../services/notification-service';
 import {
     ArrowLeft, Moon, Sun, Bell, Volume2, Database, UploadCloud, DownloadCloud,
-    RotateCw, Monitor, Keyboard, CheckCircle, AlertTriangle, Clock, Send, Globe, Languages, Calendar
+    RotateCw, Monitor, Keyboard, CheckCircle, AlertTriangle, Clock, Globe, Languages, Calendar
 } from 'lucide-react';
 
 interface SettingsScreenProps {
@@ -77,24 +77,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
         // Format YYYY-MM-DDTHH:mm
         const format = (d: Date) => d.toISOString().slice(0, 16);
         return { min: format(now), max: format(max) };
-    };
-
-    // Admin / Broadcast
-    const [showAdmin, setShowAdmin] = useState(false);
-
-    const [broadcastTitle, setBroadcastTitle] = useState('');
-    const [broadcastMessage, setBroadcastMessage] = useState('');
-
-
-
-    const handleBroadcast = () => {
-        NotificationService.sendLocalNotification(broadcastTitle, {
-            body: broadcastMessage,
-            icon: '/pwa-192x192.png'
-        });
-        alert("Envoyé !");
-        setBroadcastTitle('');
-        setBroadcastMessage('');
     };
 
     return (
@@ -510,54 +492,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
                             <p className="text-xs text-center text-gray-400 mt-2">
                                 Dernière synchro : {lastSyncTime}
                             </p>
-                        )}
-                    </section>
-
-                    {/* --- 5. DANGER ZONE / ADMIN --- */}
-                    <section className="pt-8">
-                        {!showAdmin ? (
-                            <button
-                                onClick={() => {
-                                    const pwd = prompt("Mot de passe Admin ?");
-                                    if (pwd === "Tr5!mP9#kL2$vN8@xQ4zW1&y") setShowAdmin(true);
-                                }}
-                                className="text-xs text-gray-300 hover:text-gray-500 mx-auto block"
-                            >
-                                Zone Admin
-                            </button>
-                        ) : (
-                            <div className="bg-red-50 dark:bg-red-900/20 p-4 rounded-xl border border-red-100 dark:border-red-900">
-                                <div className="mb-4">
-                                    <label className="text-xs font-bold text-gray-500 uppercase mb-1 block">Limite IA Quotidienne</label>
-                                    <input
-                                        type="number"
-                                        className="w-full p-2 rounded text-sm bg-white dark:bg-gray-900 border dark:border-gray-700 dark:text-white"
-                                        value={useSettingsStore.getState().aiDailyLimit}
-                                        onChange={e => useSettingsStore.getState().setValues({ aiDailyLimit: parseInt(e.target.value) })}
-                                    />
-                                </div>
-
-                                <div className="border-t border-red-100 dark:border-red-900 pt-4 mt-4">
-                                    <h3 className="font-bold text-red-600 flex items-center gap-2 mb-2">
-                                        <Send size={16} /> Admin Broadcast
-                                    </h3>
-                                    <input
-                                        className="w-full mb-2 p-2 rounded text-sm bg-white dark:bg-gray-900 border dark:border-gray-700 dark:text-white"
-                                        placeholder="Titre"
-                                        value={broadcastTitle}
-                                        onChange={e => setBroadcastTitle(e.target.value)}
-                                    />
-                                    <textarea
-                                        className="w-full mb-2 p-2 rounded text-sm bg-white dark:bg-gray-900 border dark:border-gray-700 dark:text-white"
-                                        placeholder="Message"
-                                        value={broadcastMessage}
-                                        onChange={e => setBroadcastMessage(e.target.value)}
-                                    />
-                                    <button onClick={handleBroadcast} className="bg-red-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold shadow-lg hover:bg-red-700 hover:scale-105 transition-all">
-                                        Envoyer Push
-                                    </button>
-                                </div>
-                            </div>
                         )}
                     </section>
 
