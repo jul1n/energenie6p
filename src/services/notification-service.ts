@@ -22,8 +22,8 @@ export const NotificationService = {
         setTimeout(() => {
             this.sendLocalNotification("C'est l'heure de réviser !", {
                 body: "Vous avez des cartes à revoir.",
-                icon: '/pwa-192x192.png',
-                badge: '/pwa-192x192.png'
+                icon: `${import.meta.env.BASE_URL}pwa-192x192.png`,
+                badge: `${import.meta.env.BASE_URL}pwa-192x192.png`
             });
         }, seconds * 1000);
     }

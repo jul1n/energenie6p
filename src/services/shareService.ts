@@ -1,5 +1,6 @@
 
 import { supabase } from '../lib/supabase';
+import { readDeck, withoutProgress } from '../core/backup';
 import { Deck } from '../store/useDeckStore';
 
 export const ShareService = {
@@ -13,7 +14,7 @@ export const ShareService = {
         const publicDeck = {
             title: deck.title,
             description: deck.description,
-            content: deck, // Store full JSON
+            content: withoutProgress(deck), // Les cartes, sans la progression de l'auteur
             author_name: authorName,
             is_demo: true, // By default, shared links are demo/public
             downloads: 0
@@ -56,15 +57,14 @@ export const ShareService = {
             .eq('id', shareId)
             .single();
 
-        if (error || !data) {
-            console.error("Error fetching shared deck:", error);
-            return null;
-        }
+        if (error?.code === 'PGRST116') return null; // aucun paquet avec cet identifiant
+        if (error) throw error;
 
         // Increment download count (fire and forget)
         supabase.rpc('increment_downloads', { row_id: shareId });
 
-        return data.content as Deck;
+        const deck = readDeck({ id: shareId, ...data.content });
+        return deck && withoutProgress(deck);
     },
 
     /**
@@ -79,10 +79,7 @@ export const ShareService = {
             .order('created_at', { ascending: false })
             .limit(50);
 
-        if (error) {
-            console.error("Error fetching store decks:", error);
-            return [];
-        }
+        if (error) throw error;
 
         return data || [];
     }

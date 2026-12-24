@@ -14,7 +14,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ onClose }) => {
     const handleUpdateAvatar = () => {
         const url = prompt("Entrez l'URL de votre nouvelle image de profil :", user?.avatar);
         if (url) {
-            useAuthStore.setState(s => s.user ? ({ user: { ...s.user, avatar: url } }) : {});
+            useAuthStore.setState(s => s.user ? ({ user: { ...s.user, avatar: url, avatarEdited: true } }) : {});
         }
     };
 
@@ -159,7 +159,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ onClose }) => {
 
                     {/* Activity Heatmap */}
                     <div className="w-full mt-6 mb-4">
-                        <HeatmapWidget />
+                        <HeatmapWidget history={user?.stats?.history} />
                     </div>
                 </div>
             </div>

@@ -1,14 +1,29 @@
 import { Bell, X } from 'lucide-react';
+import { useAuthStore } from '../store/useAuthStore';
+import { useCloudStore } from '../store/useCloudStore';
+import { useOnlineStore } from '../store/useOnlineStore';
 
 interface NotificationModalProps {
     onClose: () => void;
 }
 
 export function NotificationModal({ onClose }: NotificationModalProps) {
-    // Mock notifications for now
+    const status = useOnlineStore(s => s.status);
+    const isGuest = useAuthStore(s => s.user?.isGuest);
+    const lastSyncTime = useCloudStore(s => s.lastSyncTime);
+
     const notifications = [
-        { id: 1, title: 'Bienvenue !', message: 'Bienvenue sur EnerGénie6P v2.0', date: 'Aujourd\'hui', read: true },
-        { id: 2, title: 'Sauvegarde Cloud', message: 'La synchro automatique est active.', date: 'Il y a 2 min', read: false },
+        {
+            id: 1,
+            title: 'Vos cartes sont dans ce navigateur',
+            message: 'Effacer ses données les supprime. Paramètres, « Ma progression dans un fichier » permet de les mettre à l\'abri.',
+        },
+        ...(status === 'unavailable' ? [{
+            id: 2,
+            title: 'Service en ligne indisponible',
+            message: 'Comptes, sauvegarde en ligne, partage par lien et Communauté reviendront dès qu\'il répondra.',
+        }] : []),
+        ...(!isGuest && lastSyncTime ? [{ id: 3, title: 'Synchronisation', message: `Dernière synchronisation : ${lastSyncTime}.` }] : []),
     ];
 
     return (
@@ -33,12 +48,11 @@ export function NotificationModal({ onClose }: NotificationModalProps) {
                 <div className="p-4 overflow-y-auto space-y-3">
                     {notifications.length > 0 ? (
                         notifications.map(notif => (
-                            <div key={notif.id} className={`p-4 rounded-2xl border ${notif.read ? 'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700' : 'bg-purple-50 dark:bg-purple-900/10 border-purple-100 dark:border-purple-900'}`}>
+                            <div key={notif.id} className="p-4 rounded-2xl border bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700">
                                 <div className="flex justify-between items-start mb-1">
-                                    <h3 className={`font-bold text-sm ${notif.read ? 'text-gray-700 dark:text-gray-300' : 'text-purple-700 dark:text-purple-300'}`}>
+                                    <h3 className="font-bold text-sm text-gray-700 dark:text-gray-300">
                                         {notif.title}
                                     </h3>
-                                    <span className="text-xs text-gray-400">{notif.date}</span>
                                 </div>
                                 <p className="text-xs text-gray-500 dark:text-gray-400">
                                     {notif.message}

@@ -1,50 +1,61 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { emptyStats, mergeStats, type UserStats } from '../core/stats';
 import { supabase } from '../lib/supabase';
+import { safeStorage } from './safeStorage';
 
 interface UserProfile {
     id: string;
     username: string;
     email?: string;
     avatar?: string;
-    stats?: {
-        currentStreak: number;
-        lastStudyDate: string;
-        totalReviews: number;
-        score: number;
-        xp: number; // [NEW] Experience Points
-        level: number; // [NEW] User Level
-        history?: Record<string, number>;
-    };
+    avatarEdited?: boolean; // Image changée ici, pas encore envoyée
+    stats?: UserStats;
     isGuest?: boolean; // [NEW] Guest Flag
+    carriedFrom?: string; // Compte dont l'invité a repris les statistiques, faute de service en ligne
 }
 
 interface AuthState {
     user: UserProfile | null;
+    /** Invité de cet appareil, gardé à la déconnexion pour ne pas perdre sa série ni ses statistiques. */
+    guest: UserProfile | null;
     loginAsGuest: () => Promise<void>; // [NEW]
     login: (email: string, password: string) => Promise<void>;
     signup: (email: string, password: string, username: string) => Promise<void>;
     addXp: (amount: number) => void; // [NEW]
-    logout: () => Promise<void>;
+    /** « saved » : les statistiques du compte sont déjà en ligne. Sinon l'invité les reprend. */
+    logout: (saved?: boolean) => Promise<void>;
     checkSession: () => Promise<void>;
     updateStats: (points?: number) => void;
     addQuizResult: (score: number, max: number, deckName: string) => void;
+}
+
+const newGuest = (): UserProfile => ({
+    id: 'guest-' + Date.now(),
+    username: 'Invité',
+    avatar: `https://ui-avatars.com/api/?name=Invité&background=ccc&color=fff`,
+    stats: emptyStats(),
+    isGuest: true
+});
+
+/** Profil en ligne, complété par ce que cet appareil sait déjà du même compte. */
+function joinProfile(online: UserProfile, email: string | undefined, { user, guest }: Pick<AuthState, 'user' | 'guest'>): UserProfile {
+    let stats = online.stats;
+    if (user?.id === online.id) stats = mergeStats(user.stats, stats);
+    if (guest?.carriedFrom === online.id) stats = mergeStats(guest.stats, stats);
+    const mine = user?.id === online.id && user.avatarEdited ? { avatar: user.avatar, avatarEdited: true } : {};
+    return { ...online, ...mine, stats: stats || emptyStats(), email };
 }
 
 export const useAuthStore = create<AuthState>()(
     persist(
         (set, get) => ({
             user: null,
+            guest: null,
 
             loginAsGuest: async () => {
-                const guestUser: UserProfile = {
-                    id: 'guest-' + Date.now(),
-                    username: 'Invité',
-                    avatar: `https://ui-avatars.com/api/?name=Invité&background=ccc&color=fff`,
-                    stats: { currentStreak: 0, lastStudyDate: '', totalReviews: 0, score: 0, xp: 0, level: 1, history: {} },
-                    isGuest: true
-                };
-                set({ user: guestUser });
+                const guest = get().guest || newGuest();
+                set({ user: guest, guest });
             },
 
             checkSession: async () => {
@@ -60,8 +71,8 @@ export const useAuthStore = create<AuthState>()(
                         .eq('id', session.user.id)
                         .single();
 
-                    if (profile) {
-                        set({ user: { ...profile, email: session.user.email } });
+                    if (profile && !get().user?.isGuest) {
+                        set(s => ({ user: joinProfile(profile, session.user.email, s) }));
                     }
                 }
             },
@@ -71,15 +82,14 @@ export const useAuthStore = create<AuthState>()(
                 if (error) throw error;
 
                 if (data.user) {
-                    const { data: profile } = await supabase
+                    const { data: profile, error: profileError } = await supabase
                         .from('profiles')
                         .select('*')
                         .eq('id', data.user.id)
                         .single();
 
-                    if (profile) {
-                        set({ user: { ...profile, email: data.user.email } });
-                    }
+                    if (profileError) throw profileError;
+                    set(s => ({ user: joinProfile(profile, data.user.email, s) }));
                 }
             },
 
@@ -97,7 +107,8 @@ export const useAuthStore = create<AuthState>()(
                         username: username,
                         email: email, // Keep handling email in local state
                         avatar: `https://ui-avatars.com/api/?name=${username}&background=e2007a&color=fff`,
-                        stats: { currentStreak: 0, lastStudyDate: '', totalReviews: 0, score: 0, xp: 0, level: 1, history: {} }
+                        // Un nouveau compte reprend ce que l'invité a déjà fait sur cet appareil.
+                        stats: get().guest && !get().guest?.carriedFrom ? mergeStats(get().guest?.stats) : emptyStats()
                     };
 
                     // Exclude email from DB insert
@@ -112,11 +123,20 @@ export const useAuthStore = create<AuthState>()(
                 }
             },
 
-            logout: async () => {
-                if (!get().user?.isGuest) {
-                    await supabase.auth.signOut();
+            logout: async (saved = false) => {
+                const { user, guest } = get();
+                if (!user) return;
+                if (user.isGuest) {
+                    set({ user: null, guest: user });
+                    return;
                 }
-                set({ user: null });
+                const heir = guest || newGuest();
+                set({
+                    user: null,
+                    guest: saved ? guest : { ...heir, stats: mergeStats(heir.stats, user.stats), carriedFrom: user.id }
+                });
+                // « local » : la session est oubliée ici même si le service ne répond pas.
+                void supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
             },
 
             addXp: (amount: number) => {
@@ -138,12 +158,6 @@ export const useAuthStore = create<AuthState>()(
                 };
 
                 set({ user: updatedUser });
-
-                if (!user.isGuest) {
-                    supabase.from('profiles').update({ stats: updatedUser.stats }).eq('id', user.id).then(({ error }) => {
-                        if (error) console.error('XP Sync Error', error);
-                    });
-                }
             },
 
             updateStats: async (points = 0) => {
@@ -184,13 +198,6 @@ export const useAuthStore = create<AuthState>()(
                     // Type assertion to bypass strict checks temporarily if stats shape evolves
                 };
                 set({ user: updatedUser });
-
-                // Fire & Forget Sync (Skip for guest)
-                if (!user.isGuest) {
-                    supabase.from('profiles').update({ stats: updatedUser.stats }).eq('id', user.id).then(({ error }) => {
-                        if (error) console.error('Stats sync error:', error);
-                    });
-                }
             },
 
             addQuizResult: async (score: number, max: number, deckName: string) => {
@@ -212,17 +219,11 @@ export const useAuthStore = create<AuthState>()(
 
                 const updatedUser = { ...user, stats: updatedStats };
                 set({ user: updatedUser as any });
-
-                if (!user.isGuest) {
-                    supabase.from('profiles').update({ stats: updatedStats }).eq('id', user.id).then(({ error }) => {
-                        if (error) console.error('Quiz Sync Error', error);
-                    });
-                }
             }
         }),
         {
             name: 'srs-auth-storage',
-            storage: createJSONStorage(() => localStorage),
+            storage: createJSONStorage(() => safeStorage),
         }
     )
 );

@@ -9,6 +9,11 @@ import { PdfImportScreen } from './PdfImportScreen';
 // We import the logic for reading files internally or we pass it as props?
 // Ideally self-contained here to clean up App.tsx.
 import { AnkiImportService } from '../services/ankiImportService';
+import { importBackup } from '../services/backupService';
+import { isBackup, readDeck, withoutProgress } from '../core/backup';
+import { parseCsv } from '../core/csv';
+import { useOnlineStore } from '../store/useOnlineStore';
+import { OfflineNotice } from './OfflineNotice';
 
 interface HubScreenProps {
     onBack: () => void;
@@ -19,9 +24,13 @@ type Tab = 'community' | 'ai' | 'pdf' | 'import';
 
 export const HubScreen: React.FC<HubScreenProps> = ({ onBack, onDeckAdded }) => {
     const { addDeck } = useDeckStore();
-    const [activeTab, setActiveTab] = useState<Tab>('community');
+    const online = useOnlineStore(s => s.status === 'available');
+    const [chosenTab, setActiveTab] = useState<Tab>(online ? 'community' : 'import');
+    // La Communauté n'existe que si le service en ligne répond.
+    const activeTab = chosenTab === 'community' && !online ? 'import' : chosenTab;
     const [storeDecks, setStoreDecks] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
+    const [loadError, setLoadError] = useState(false);
 
     // AI Modal State (we might embed it or just open it)
     const [showAiModal, setShowAiModal] = useState(false);
@@ -35,11 +44,13 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onBack, onDeckAdded }) => 
 
     const loadDecks = async () => {
         setLoading(true);
+        setLoadError(false);
         try {
             const data = await ShareService.getPublicDecks();
             setStoreDecks(data);
         } catch (err) {
             console.error(err);
+            setLoadError(true);
         } finally {
             setLoading(false);
         }
@@ -48,14 +59,14 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onBack, onDeckAdded }) => 
     const handleDownload = (publicDeck: any) => {
         try {
             const content = typeof publicDeck.content === 'string' ? JSON.parse(publicDeck.content) : publicDeck.content;
-            const newDeck: Deck = {
+            const deck = readDeck({
                 ...content,
                 id: Math.random().toString(36).substring(2, 9),
                 title: publicDeck.title,
-                description: publicDeck.description || content.description,
-                cardCount: content.cards?.length || 0,
-                mastery: 0
-            };
+                description: publicDeck.description || content.description
+            });
+            if (!deck) throw new Error('Paquet illisible');
+            const newDeck = withoutProgress(deck);
             addDeck(newDeck);
             alert(`Le paquet "${newDeck.title}" a été ajouté à votre collection !`);
             onDeckAdded();
@@ -68,6 +79,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onBack, onDeckAdded }) => 
     // --- FILE IMPORT LOGIC (Moved from App.tsx) ---
     const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file) return;
 
         const fileName = file.name.toLowerCase();
@@ -107,26 +119,47 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onBack, onDeckAdded }) => 
         }
 
         // JSON/CSV
-        const fileReader = new FileReader();
-        fileReader.readAsText(file, "UTF-8");
-        fileReader.onload = (e) => {
-            const result = e.target?.result;
-            if (typeof result === 'string') {
-                try {
-                    // JSON
-                    const parsed = JSON.parse(result);
-                    if (parsed.id && parsed.title && parsed.cards) {
-                        addDeck({ ...parsed, id: Math.random().toString(36).substring(2, 9) });
-                        alert("Deck importé !");
-                        onDeckAdded();
-                        return;
-                    }
-                } catch (e) { }
-
-                // CSV fallback logic could go here, simplified for brevity
-                alert("Format JSON non reconnu ou CSV non supporté ici (copiez le logic CSV si besoin).");
+        const newId = Math.random().toString(36).substring(2, 9);
+        try {
+            const content = await file.text();
+            if (fileName.endsWith('.csv')) {
+                const cards = parseCsv(content);
+                if (cards.length === 0) throw new Error("aucune carte trouvée. Il faut deux colonnes : question et réponse.");
+                addDeck({
+                    id: newId,
+                    title: file.name.replace(/\.csv$/i, ''),
+                    description: `Importé depuis ${file.name}`,
+                    cardCount: cards.length,
+                    mastery: 0,
+                    tags: [],
+                    cards: cards.map((c, i) => ({ ...c, id: `${newId}-c${i}`, interval: 0, repetition: 0, easeFactor: 2.5 }))
+                });
+                alert(`Import réussi : ${cards.length} cartes ajoutées.`);
+                onDeckAdded();
+                return;
             }
-        };
+
+            let parsed: any;
+            try {
+                parsed = JSON.parse(content);
+            } catch {
+                throw new Error("ce fichier est abîmé ou n'est pas du JSON.");
+            }
+            if (isBackup(parsed)) {
+                const message = importBackup(content);
+                if (!message) return;
+                alert(message);
+                onDeckAdded();
+                return;
+            }
+            const deck = readDeck({ ...parsed, id: newId });
+            if (!deck?.cards?.length) throw new Error("ce fichier ne contient pas de paquet.");
+            addDeck(deck);
+            alert("Deck importé !");
+            onDeckAdded();
+        } catch (err: any) {
+            alert("Import impossible : " + err.message);
+        }
     };
 
 
@@ -145,13 +178,15 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onBack, onDeckAdded }) => 
 
                 {/* SIDEBAR TABS */}
                 <div className="w-full md:w-64 flex flex-col gap-2 shrink-0">
-                    <TabButton
-                        active={activeTab === 'community'}
-                        onClick={() => setActiveTab('community')}
-                        icon={<Globe size={20} />}
-                        label="Communauté"
-                        desc="Decks partagés"
-                    />
+                    {online && (
+                        <TabButton
+                            active={activeTab === 'community'}
+                            onClick={() => setActiveTab('community')}
+                            icon={<Globe size={20} />}
+                            label="Communauté"
+                            desc="Decks partagés"
+                        />
+                    )}
                     <TabButton
                         active={activeTab === 'ai'}
                         onClick={() => setActiveTab('ai')}
@@ -171,8 +206,9 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onBack, onDeckAdded }) => 
                         onClick={() => setActiveTab('import')}
                         icon={<FileUp size={20} />}
                         label="Import Fichier"
-                        desc="Anki, JSON, CSV"
+                        desc="Sauvegarde, Anki, JSON, CSV"
                     />
+                    <OfflineNotice>La Communauté est indisponible. Tout le reste de cette page fonctionne.</OfflineNotice>
                 </div>
 
                 {/* CONTENT AREA */}
@@ -187,7 +223,9 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onBack, onDeckAdded }) => 
                                 </button>
                             </div>
 
-                            {storeDecks.length === 0 && !loading ? (
+                            {loadError ? (
+                                <p role="alert" className="text-red-700 dark:text-red-300">Les paquets partagés n'ont pas pu être chargés.</p>
+                            ) : storeDecks.length === 0 && !loading ? (
                                 <p className="text-gray-500">Aucun deck public disponible.</p>
                             ) : (
                                 <div className="grid grid-cols-1 gap-4">
@@ -221,7 +259,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onBack, onDeckAdded }) => 
                             </div>
                             <h2 className="text-2xl font-bold">Générateur IA</h2>
                             <p className="text-gray-500 max-w-md">
-                                Laissez l'IA créer des cartes parfaites pour vous. Entrez simplement un sujet ou un thème.
+                                L'IA propose des cartes à partir d'un sujet. Il faut votre propre clé Gemini ou Groq. Relisez les cartes : elle peut se tromper.
                             </p>
                             <button
                                 onClick={() => setShowAiModal(true)}
@@ -257,7 +295,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onBack, onDeckAdded }) => 
                             </div>
                             <h2 className="text-2xl font-bold">Importer un Fichier</h2>
                             <p className="text-gray-500 max-w-md">
-                                Supporte les fichiers Anki (.apkg), JSON et Imports CSV.
+                                Sauvegarde complète ou paquet JSON (.json), Anki (.apkg), tableau CSV à deux colonnes : question et réponse.
                             </p>
 
                             <label className="cursor-pointer bg-white border-2 border-dashed border-gray-300 dark:border-gray-700 dark:bg-gray-800 hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-gray-700 transition-all rounded-2xl p-8 w-full max-w-md flex flex-col items-center gap-4 group">
@@ -265,7 +303,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onBack, onDeckAdded }) => 
                                 <span className="text-gray-600 dark:text-gray-300 font-medium group-hover:text-blue-600">
                                     Cliquez pour choisir un fichier
                                 </span>
-                                <input type="file" className="hidden" accept=".json,.apkg,.csv" onChange={handleFileImport} />
+                                <input type="file" className="sr-only" accept=".json,.apkg,.csv" onChange={handleFileImport} />
                                 <span className="text-xs text-gray-400">Max 50MB via navigateur</span>
                             </label>
                         </div>

@@ -4,6 +4,7 @@ import { useAuthStore } from './store/useAuthStore';
 import { useDeckStore, Deck } from './store/useDeckStore';
 import { useSettingsStore } from './store/useSettingsStore';
 import { useCloudStore } from './store/useCloudStore';
+import { useOnlineStore, watchOnline } from './store/useOnlineStore';
 import { useTranslation } from './i18n/translations';
 import { HubScreen } from './components/HubScreen';
 import { ReviewScreen } from './components/ReviewScreen';
@@ -20,12 +21,14 @@ import { ShareDeckModal } from './components/ShareDeckModal';
 import { ShareService } from './services/shareService';
 import { TranslateDeckModal } from './components/TranslateDeckModal';
 import { NotificationModal } from './components/NotificationModal';
+import { OfflineNotice } from './components/OfflineNotice';
 import { InstallPWAButton } from './components/InstallPWAButton';
 import { Zap, Plus, LogOut, Bell, Settings, Sun, Moon, Loader2, Share2, Languages, Download, Pencil, Trash2, Brain, MoreVertical, Flame, Siren, Play } from 'lucide-react';
 
 
 
 type ViewState = 'login' | 'dashboard' | 'review' | 'quiz' | 'import-pdf' | 'edit-deck' | 'notification-manager' | 'settings' | 'store';
+type ReviewMode = 'standard' | 'difficult' | 'cramming';
 
 function App() {
     const { user, logout } = useAuthStore();
@@ -50,26 +53,40 @@ function App() {
         }
     }, [decks]);
 
-    // [NEW] Auto-Sync every 2 minutes
+    // Comptes, sauvegarde, partage et Communauté dépendent du service en ligne
+    const onlineStatus = useOnlineStore(s => s.status);
+    React.useEffect(() => watchOnline(), []);
+
     React.useEffect(() => {
-        const { uploadData } = useCloudStore.getState();
+        if (onlineStatus === 'available') useAuthStore.getState().checkSession();
+    }, [onlineStatus]);
 
-        if (!user || user.isGuest) return;
+    // [NEW] Auto-Sync : à la connexion, toutes les 2 minutes et en quittant la page. Fusionne avant d'envoyer.
+    const accountId = user && !user.isGuest ? user.id : null;
+    React.useEffect(() => {
+        if (!accountId || onlineStatus !== 'available') return;
 
-        const interval = setInterval(() => {
-            console.log("Auto-syncing...");
-            uploadData(true); // Silent sync
-        }, 2 * 60 * 1000); // 2 minutes
+        const sync = () => { void useCloudStore.getState().uploadData(true); };
+        const onHidden = () => { if (document.visibilityState === 'hidden') sync(); };
+        sync();
+        const interval = setInterval(sync, 2 * 60 * 1000); // 2 minutes
+        document.addEventListener('visibilitychange', onHidden);
 
-        return () => clearInterval(interval);
-    }, [user]);
+        return () => {
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', onHidden);
+        };
+    }, [accountId, onlineStatus]);
 
     // [NEW] Deep Link Handling (Shared Decks)
     React.useEffect(() => {
         const params = new URLSearchParams(window.location.search);
         const shareId = params.get('shareId');
 
-        if (shareId) {
+        // Le lien reste dans l'adresse : il s'ouvrira si le service en ligne revient.
+        if (shareId && onlineStatus === 'unavailable') {
+            alert("Ce paquet partagé ne peut pas être ouvert : le service en ligne ne répond pas. Gardez le lien et réessayez plus tard.");
+        } else if (shareId && onlineStatus === 'available') {
             const fetchSharedDeck = async () => {
                 // Clear param to avoid re-triggering
                 window.history.replaceState({}, document.title, window.location.pathname);
@@ -92,12 +109,12 @@ function App() {
             };
             fetchSharedDeck();
         }
-    }, [addDeck]);
+    }, [addDeck, onlineStatus]);
 
     const [view, setView] = useState<ViewState>('dashboard');
 
     const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null);
-    const [reviewMode, setReviewMode] = useState<'standard' | 'difficult'>('standard');
+    const [reviewMode, setReviewMode] = useState<ReviewMode>('standard');
 
     const [showProfileModal, setShowProfileModal] = useState(false);
     const [showNotificationModal, setShowNotificationModal] = useState(false);
@@ -116,7 +133,7 @@ function App() {
     // Routing Logic
     const currentView = !user ? 'login' : view;
 
-    const handleDeckSelect = (id: string, mode: 'standard' | 'difficult' = 'standard') => {
+    const handleDeckSelect = (id: string, mode: ReviewMode = 'standard') => {
         setSelectedDeckId(id);
         setReviewMode(mode);
         setView('review');
@@ -125,6 +142,7 @@ function App() {
     const handleBack = () => {
         setView('dashboard');
         setSelectedDeckId(null);
+        setMobileReviewId(null); // sinon le voile de fermeture resterait sur la page
     };
 
     const handleEditDeck = (id: string) => {
@@ -181,9 +199,13 @@ function App() {
     const [authLoading, setAuthLoading] = useState(false);
     const [authError, setAuthError] = useState<string | null>(null);
 
-    React.useEffect(() => {
-        useAuthStore.getState().checkSession();
-    }, []);
+    const handleLogout = async () => {
+        if (!user || user.isGuest) return logout();
+        const online = onlineStatus === 'available';
+        if (!online && !confirm("Le service en ligne ne répond pas : vous ne pourrez pas vous reconnecter à ce compte pour l'instant.\n\nVos paquets, votre série et vos statistiques resteront ici, en mode invité. Se déconnecter ?")) return;
+        const saved = online && await useCloudStore.getState().uploadData(true);
+        await logout(saved);
+    };
 
     const handleAuth = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -203,7 +225,8 @@ function App() {
             }
         } catch (err: any) {
             console.error(err);
-            setAuthError(err.message || "Erreur d'authentification");
+            const reachable = await useOnlineStore.getState().check();
+            setAuthError(reachable ? err.message || "Erreur d'authentification" : "Le service en ligne ne répond pas.");
         } finally {
             setAuthLoading(false);
         }
@@ -217,18 +240,19 @@ function App() {
                         ⚡
                     </div>
                     <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-                        {isLoginMode ? 'Connexion' : 'Inscription'}
+                        {onlineStatus !== 'available' ? 'EnerGénie6P' : isLoginMode ? 'Connexion' : 'Inscription'}
                     </h1>
                     <p className="text-gray-500 dark:text-gray-400 mb-8">
-                        {isLoginMode ? 'Retrouvez vos decks' : 'Rejoignez EnerGénie'}
+                        {onlineStatus !== 'available' ? 'Des cartes à réviser au bon moment, sans compte' : isLoginMode ? 'Retrouvez vos decks' : 'Rejoignez EnerGénie'}
                     </p>
 
-                    <form onSubmit={handleAuth} className="space-y-4 text-left">
+                    {onlineStatus === 'available' && <form onSubmit={handleAuth} className="space-y-4 text-left">
 
                         {!isLoginMode && (
                             <div>
-                                <label className="text-xs font-bold ml-1 text-gray-500">Pseudo</label>
+                                <label htmlFor="pseudo" className="text-xs font-bold ml-1 text-gray-500">Pseudo</label>
                                 <input
+                                    id="pseudo"
                                     type="text"
                                     placeholder="KevinDu93"
                                     className="w-full px-4 py-3 bg-gray-100 dark:bg-gray-700 dark:text-white rounded-xl border-2 border-transparent focus:border-primary focus:bg-white dark:focus:bg-gray-600 outline-none transition-all"
@@ -240,8 +264,9 @@ function App() {
                         )}
 
                         <div>
-                            <label className="text-xs font-bold ml-1 text-gray-500">Email</label>
+                            <label htmlFor="email" className="text-xs font-bold ml-1 text-gray-500">Email</label>
                             <input
+                                id="email"
                                 type="email"
                                 placeholder="kevin@email.com"
                                 className="w-full px-4 py-3 bg-gray-100 dark:bg-gray-700 dark:text-white rounded-xl border-2 border-transparent focus:border-primary focus:bg-white dark:focus:bg-gray-600 outline-none transition-all"
@@ -252,8 +277,9 @@ function App() {
                         </div>
 
                         <div>
-                            <label className="text-xs font-bold ml-1 text-gray-500">Mot de passe | Min 6 char</label>
+                            <label htmlFor="mot-de-passe" className="text-xs font-bold ml-1 text-gray-500">Mot de passe | Min 6 char</label>
                             <input
+                                id="mot-de-passe"
                                 type="password"
                                 placeholder="••••••••"
                                 className="w-full px-4 py-3 bg-gray-100 dark:bg-gray-700 dark:text-white rounded-xl border-2 border-transparent focus:border-primary focus:bg-white dark:focus:bg-gray-600 outline-none transition-all"
@@ -281,30 +307,34 @@ function App() {
                                 isLoginMode ? 'Se connecter' : 'Créer un compte'
                             )}
                         </button>
-                    </form>
+                    </form>}
 
                     <div className="mt-6 flex flex-col gap-4">
-                        <div className="relative flex items-center justify-center">
+                        {onlineStatus === 'available' && <div className="relative flex items-center justify-center">
                             <div className="absolute inset-0 flex items-center">
                                 <div className="w-full border-t border-gray-200 dark:border-gray-700"></div>
                             </div>
                             <span className="relative bg-white dark:bg-gray-800 px-4 text-xs text-gray-600 dark:text-gray-300 font-medium">OU</span>
-                        </div>
+                        </div>}
 
                         <button
                             onClick={() => useAuthStore.getState().loginAsGuest()}
-                            className="w-full py-3 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors flex items-center justify-center gap-2"
+                            className={`w-full py-3 font-bold rounded-xl transition-colors flex items-center justify-center gap-2 ${onlineStatus === 'available'
+                                ? 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                                : 'bg-primary text-white hover:bg-primary/90'}`}
                         >
                             <span>👻</span>
-                            <span>Mode Invité (Pas d'inscription)</span>
+                            <span>{onlineStatus === 'available' ? "Mode Invité (Pas d'inscription)" : 'Commencer sans compte'}</span>
                         </button>
 
-                        <button
+                        <OfflineNotice>Se connecter ou créer un compte est impossible pour l'instant. Vous pouvez réviser sans compte : les cartes déjà présentes dans ce navigateur sont toujours là.</OfflineNotice>
+
+                        {onlineStatus === 'available' && <button
                             onClick={() => setIsLoginMode(!isLoginMode)}
                             className="text-sm text-gray-500 hover:text-primary transition-colors font-medium"
                         >
                             {isLoginMode ? "Je n'ai pas de compte" : "J'ai déjà un compte"}
-                        </button>
+                        </button>}
                     </div>
                 </div>
             </div>
@@ -408,7 +438,7 @@ function App() {
                         <Settings size={20} />
                     </button>
 
-                    <button onClick={logout} aria-label={t.logout} className="p-2 text-gray-400 hover:text-gray-800 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors" title={t.logout}>
+                    <button onClick={handleLogout} aria-label={t.logout} className="p-2 text-gray-400 hover:text-gray-800 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors" title={t.logout}>
                         <LogOut size={20} />
                     </button>
 
@@ -470,7 +500,7 @@ function App() {
                         <div
                             key={deck.id}
                             onClick={() => handleDeckSelect(deck.id)}
-                            className="group bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-md hover:shadow-2xl border border-gray-100 dark:border-gray-700 cursor-pointer hover:border-primary/50 transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02] active:scale-95 flex flex-col relative"
+                            className={`group bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-md hover:shadow-2xl border border-gray-100 dark:border-gray-700 cursor-pointer hover:border-primary/50 transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02] active:scale-95 flex flex-col relative ${(mobileReviewId === deck.id || activeDeckMenuId === deck.id) ? 'z-30' : ''}`}
                             role="button"
                             tabIndex={0}
                         >
@@ -545,9 +575,9 @@ function App() {
                                             <span className="text-[9px] font-bold uppercase mt-1">Std</span>
                                         </button>
                                         <button
-                                            onClick={(e) => { e.stopPropagation(); handleDeckSelect(deck.id, 'difficult'); }}
+                                            onClick={(e) => { e.stopPropagation(); handleDeckSelect(deck.id, 'cramming'); }}
                                             className="flex flex-col items-center justify-center p-2 bg-white dark:bg-gray-800 text-gray-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 w-12 h-14 transition-colors"
-                                            title="Urgence"
+                                            title="Urgence : tout revoir, sans changer les dates"
                                         >
                                             <Siren size={18} />
                                             <span className="text-[9px] font-bold uppercase mt-1">Urg</span>
