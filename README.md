@@ -23,7 +23,7 @@ Elle lit `energenie6p-decks-v1` et `srs-auth-storage`, n'écrit jamais dans le s
 
 Tout se passe dans le navigateur : révision, quiz, création et import de cartes (Anki, CSV, JSON).
 
-Paramètres, « Ma progression dans un fichier » télécharge les paquets, les dates de révision, la série et les statistiques. Le même bouton les ajoute dans un autre navigateur sans rien effacer. Le format, `energenie-sauvegarde`, est aussi lu par energenie6-srs-web-lite.
+Paramètres, « Ma progression dans un fichier » télécharge les paquets, les dates de révision, la série et les statistiques. Le même bouton les ajoute dans un autre navigateur sans rien effacer. Le format, `energenie-sauvegarde`, est aussi lu par la nouvelle application, https://houss.in/pe/.
 
 ## Comptes, partage et Communauté
 
