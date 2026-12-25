@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EnerGénie6P a déménagé : emportez votre progression</title>
+  <meta name="description" content="EnerGénie6P continue dans une nouvelle application. Emportez vos paquets, vos dates de révision et votre série dans un fichier." />
+  <meta name="theme-color" content="#ffffff" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://jul1n.github.io/energenie6p/" />
+  <meta property="og:title" content="EnerGénie6P a déménagé" />
+  <meta property="og:description" content="Emportez vos cartes et votre progression dans la nouvelle application." />
+  <link rel="canonical" href="https://jul1n.github.io/energenie6p/" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>" />
+  <link rel="apple-touch-icon" href="pwa-192x192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <style>
+    :root { color-scheme: light; --encre: #1d1a26; --doux: #55505f; --rose: #b3005e; --trait: #ddd6e0; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: #fff; color: var(--encre); font: 1.0625rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 40rem; margin: 0 auto; padding: 2.5rem 1.25rem 3rem; }
+    h1 { font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 1rem; text-wrap: balance; }
+    h2 { font-size: 1.25rem; line-height: 1.3; margin: 0 0 .5rem; }
+    p { margin: 0 0 1rem; }
+    a { color: var(--rose); text-underline-offset: .2em; overflow-wrap: anywhere; }
+    section { margin: 2rem 0; }
+    #etat { background: #fdf2f8; border-radius: 1rem; padding: 1.25rem; }
+    #partage { border-left: 4px solid var(--rose); padding-left: 1rem; }
+    .bouton { display: block; width: 100%; min-height: 3rem; margin-top: .75rem; padding: .75rem 1rem; border: 2px solid var(--rose); border-radius: .75rem; background: var(--rose); color: #fff; font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+    .bouton:hover { background: #8d004a; border-color: #8d004a; color: #fff; }
+    .second { background: #fff; color: var(--rose); }
+    :focus-visible { outline: 3px solid var(--encre); outline-offset: 3px; }
+    #fait { margin: .75rem 0 0; font-weight: 600; }
+    #fait:empty { display: none; }
+    ol { padding-left: 1.5rem; margin: 0; }
+    li { margin-bottom: .75rem; padding-left: .25rem; }
+    li::marker { font-weight: 700; color: var(--rose); }
+    footer { border-top: 1px solid var(--trait); padding-top: 1.25rem; color: var(--doux); font-size: 1rem; }
+    summary { cursor: pointer; padding: .5rem 0; }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>EnerGénie6P a déménagé</h1>
+    <p>L'application continue à une nouvelle adresse, <strong>houss.in/pe</strong>. Elle ne peut pas voir les cartes gardées ici : emportez-les dans un fichier, cela prend une minute.</p>
+
+    <section id="partage" hidden>
+      <h2>Vous avez ouvert un lien de partage</h2>
+      <p>Les paquets partagés étaient gardés dans une base en ligne qui a disparu. Ce lien a donc peu de chances de marcher. <a data-nouvelle href="https://houss.in/pe/">Essayez-le dans la nouvelle application</a> ou demandez à la personne de vous renvoyer son paquet.</p>
+    </section>
+
+    <section id="etat" aria-labelledby="titre-etat">
+      <h2 id="titre-etat">Recherche de vos cartes…</h2>
+      <p id="texte-etat"><noscript>Cette page a besoin de JavaScript pour lire vos cartes.</noscript></p>
+      <button id="emporter" class="bouton" type="button" hidden>Emporter ma progression</button>
+      <button id="envoyer" class="bouton second" type="button" hidden>Enregistrer ou envoyer le fichier autrement</button>
+      <button id="brute" class="bouton second" type="button" hidden>Télécharger une copie brute</button>
+      <p id="fait" role="status"></p>
+    </section>
+
+    <section id="etapes" aria-labelledby="titre-etapes" hidden>
+      <h2 id="titre-etapes">Retrouver vos cartes en trois étapes</h2>
+      <ol>
+        <li>Touchez « Emporter ma progression ». Un fichier dont le nom commence par « energenie- » est téléchargé.</li>
+        <li>Ouvrez la nouvelle application, puis l'écran « Ajouter ».</li>
+        <li>Touchez « Choisir un fichier » et prenez ce fichier. Vos cartes s'ajoutent à celles qui y sont déjà.</li>
+      </ol>
+      <p>Vous révisez sur plusieurs appareils ? Recommencez sur chacun : les fichiers se complètent.</p>
+    </section>
+
+    <a id="ouvrir" class="bouton" data-nouvelle href="https://houss.in/pe/">Ouvrir la nouvelle application</a>
+
+    <section>
+      <!-- decouvrir -->
+      <details>
+        <summary>Ce qui change</summary>
+        <p>Le fichier contient vos paquets, vos cartes, leur prochaine date de révision, vos jours de révision et vos statistiques. La nouvelle application calcule autrement les dates suivantes. Elle n'affiche plus les points, les niveaux, les badges ni les anciens résultats de quiz. Les images hébergées sur d'autres sites n'y apparaissent pas. Le mode sombre et les réglages de voix ne sont pas repris.</p>
+      </details>
+    </section>
+
+    <footer>
+      <p>Cette page n'efface rien et n'envoie rien : tout reste dans ce navigateur. <a href="application/">L'ancienne application</a> reste utilisable.</p>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+
+</html>
