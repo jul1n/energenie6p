@@ -8,7 +8,7 @@ L'application continue dans une nouvelle version : https://houss.in/pe/
 |---|---|---|
 | https://jul1n.github.io/energenie6p/ | Page passerelle : compte les paquets de ce navigateur et les met dans un fichier que la nouvelle application sait lire | `passerelle/` |
 | https://jul1n.github.io/energenie6p/application/ | L'ancienne application, complète, avec les mêmes données | `src/` |
-| https://jul1n.github.io/energenie6p/decouvrir/ | Réservée à une présentation, pas encore faite | `passerelle/public/decouvrir/` |
+| https://jul1n.github.io/energenie6p/decouvrir/ | Présentation interactive en 3D | `passerelle/public/decouvrir/` |
 
 ## Passerelle
 
