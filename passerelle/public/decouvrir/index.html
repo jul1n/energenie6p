@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EnerGénie : revoir avant d’oublier</title>
+<meta name="description" content="Retournez une carte, répondez, regardez-la partir vers sa prochaine date sur le calendrier. Sans réponse, sa photo pâlit. La répétition espacée, à manipuler.">
+<meta name="theme-color" content="#efece6">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://jul1n.github.io/energenie6p/decouvrir/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="EnerGénie : revoir avant d’oublier">
+<meta property="og:description" content="Retournez une carte, répondez, regardez-la partir vers sa prochaine date sur le calendrier.">
+<meta property="og:url" content="https://jul1n.github.io/energenie6p/decouvrir/">
+<meta property="og:image" content="https://jul1n.github.io/energenie6p/decouvrir/partage.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Une carte de musée avec une photographie ancienne de Berne, au-dessus d’un calendrier en relief qui file vers l’horizon.">
+<meta name="twitter:card" content="summary_large_image">
+<script>try{if(localStorage.getItem("energenie-decouvrir-theme")==="sombre")document.documentElement.dataset.theme="sombre"}catch(e){}if(matchMedia("(prefers-reduced-motion: no-preference)").matches)document.documentElement.classList.add("defile")</script>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" type="module"></script>
+</head>
+<body>
+<a class="saut" href="#libre">Aller à la démonstration</a>
+<header>
+  <a class="marque" href="#haut">EnerGénie</a>
+  <nav aria-label="Navigation principale">
+    <a class="large" href="#salle">Le jeu des villes</a>
+    <a class="large" href="#application">L’application</a>
+    <button type="button" id="theme" aria-pressed="false" hidden>Thème sombre</button>
+    <a class="bouton" href="https://houss.in/pe/">Ouvrir<span class="large">&nbsp;l’application</span></a>
+  </nav>
+</header>
+<main id="haut">
+  <div class="parcours" id="parcours">
+    <section class="plateau" aria-labelledby="titre">
+      <div class="affiche">
+        <h1 id="titre">Revoir avant d’oublier</h1>
+        <p>Répondez&nbsp;: la carte part vers le jour où vous la reverrez.</p>
+      </div>
+      <div class="scene" id="scene">
+        <figure class="repli" id="repli">
+          <img id="repli-image" src="images/berne.webp" width="800" height="600" alt="Berne vers 1890-1900 : le pont du Kirchenfeld et, au fond, les Alpes.">
+          <figcaption id="repli-texte">Suisse, capitale&nbsp;: Berne</figcaption>
+        </figure>
+      </div>
+    </section>
+    <div class="etapes">
+      <div class="etape vide"></div>
+      <section class="etape"><div><h2>Une carte, une année</h2><p>Descendez&nbsp;: les jours défilent avec la page. Avec «&nbsp;Bien&nbsp;», Berne revient le lendemain, puis six jours plus tard, puis quinze.</p></div></section>
+      <section class="etape"><div><h2>La photo pâlit</h2><p>Entre deux passages, le souvenir s’efface. La réponse lui rend ses couleurs, et l’attente suivante s’allonge.</p></div></section>
+      <section class="etape"><div><h2>Changez la réponse</h2><p>«&nbsp;Dur&nbsp;» resserre les dates, «&nbsp;Facile&nbsp;» les écarte. Le calcul est celui d’EnerGénie6P. La pâleur, elle, est une hypothèse de cette page&nbsp;: 75&nbsp;% du souvenir au jour prévu.</p></div></section>
+      <section class="etape"><div><h2>Toute l’année au mur</h2><p>La route de jours devient calendrier. Plus une case est haute, plus il y a de cartes à revoir ce jour-là.</p></div></section>
+      <section class="etape"><div><h2>Le vrai prix de chaque carte</h2><p>Apprendre vite se paie quelques semaines plus tard. Réglez le nombre de cartes nouvelles et regardez monter les jours chargés.</p></div></section>
+    </div>
+    <div class="barres" id="barres" hidden>
+      <div class="barre" id="libre" tabindex="-1" role="group" aria-label="Réviser les cartes">
+        <div class="dit">
+          <p class="question" id="question"></p>
+          <p class="message" id="message" role="status"></p>
+        </div>
+        <div class="reponses" id="reponses">
+          <button type="button" class="bouton" id="retourner">Retourner la carte</button>
+          <button type="button" class="bouton" id="prochain" hidden>Aller au prochain rappel</button>
+          <div class="notes" id="notes" role="group" aria-label="Votre réponse" hidden>
+            <button type="button" data-note="0">À revoir <span></span></button>
+            <button type="button" data-note="3">Dur <span></span></button>
+            <button type="button" data-note="4">Bien <span></span></button>
+            <button type="button" data-note="5">Facile <span></span></button>
+          </div>
+        </div>
+        <div class="temps">
+          <label for="jour">Avancer le temps <output id="date" for="jour"></output></label>
+          <input type="range" id="jour" min="0" max="60" value="0" step="1">
+          <div class="paire"><button type="button" id="absence">Un mois d’absence</button><button type="button" id="reprendre">Recommencer</button></div>
+        </div>
+      </div>
+      <div class="barre annee" id="barre-annee" role="group" aria-label="Une carte pendant une année">
+        <p class="dit"><b id="annee-jour"></b><span id="annee-etat"></span></p>
+        <div class="choix" id="choix"><span id="choix-titre">Je réponds toujours</span>
+          <button type="button" data-toujours="3" aria-pressed="false">Dur</button>
+          <button type="button" data-toujours="4" aria-pressed="true">Bien</button>
+          <button type="button" data-toujours="5" aria-pressed="false">Facile</button>
+        </div>
+        <p class="total" id="annee-total" role="status"></p>
+      </div>
+      <div class="barre mur" id="barre-mur" role="group" aria-label="Le calendrier de toutes les cartes">
+        <div class="dit"><label for="nombre">Cartes nouvelles par jour, pendant un mois&nbsp;: <output id="nombre-dit" for="nombre">5</output></label>
+        <input type="range" id="nombre" min="1" max="20" value="5"></div>
+        <p class="total" id="mur-total" role="status"></p>
+      </div>
+    </div>
+    <ol class="passages" id="passages" aria-label="Les passages d’une carte à qui l’on répond toujours Bien">
+      <li><img src="images/berne.webp" width="800" height="600" loading="lazy" alt="">Jour 0</li>
+      <li><img src="images/berne.webp" width="800" height="600" loading="lazy" alt="">Jour 1</li>
+      <li><img src="images/berne.webp" width="800" height="600" loading="lazy" alt="">Jour 7</li>
+      <li><img src="images/berne.webp" width="800" height="600" loading="lazy" alt="">Jour 22</li>
+      <li><img src="images/berne.webp" width="800" height="600" loading="lazy" alt="">Jour 60</li>
+      <li><img src="images/berne.webp" width="800" height="600" loading="lazy" alt="">Jour 155</li>
+    </ol>
+  </div>
+
+  <section class="salle" id="salle" aria-labelledby="titre-salle">
+    <div class="cadre">
+      <img id="jeu-image" src="images/jeu1.webp" width="900" height="637" loading="lazy" alt="Photographie ancienne d’une ville au bord d’un canal, avec une flèche torsadée.">
+    </div>
+    <div class="cartel">
+      <h2 id="titre-salle">Vous l’avez déjà vue</h2>
+      <p id="jeu-question">Une des cinq villes des cartes, sous un autre angle. Laquelle&nbsp;?</p>
+      <div class="villes" id="villes" hidden></div>
+      <p class="verdict" id="verdict" role="status"></p>
+      <button type="button" class="bouton" id="suivante" hidden>Photo suivante</button>
+      <noscript><p>C’est Copenhague&nbsp;: la Bourse et sa flèche.</p></noscript>
+      <p class="note">Chercher avant de lire la réponse, c’est tout l’exercice d’une carte de révision.</p>
+    </div>
+  </section>
+
+  <section class="application" id="application" aria-labelledby="titre-app">
+    <div class="tete">
+      <h2 id="titre-app">Dans l’application, la ville s’éteint aussi</h2>
+      <p>Chaque carte apprise allume une fenêtre. Oubliée, elle pâlit. Commencez par dix capitales, sans compte.</p>
+      <a class="bouton" href="https://houss.in/pe/">Ouvrir EnerGénie</a>
+    </div>
+    <figure class="grande"><img src="images/app-ville.webp" width="1000" height="660" loading="lazy" alt="Écran Réseau : « Ta ville est éclairée à 3 % », dix souvenirs pâlissent, un immeuble pour le paquet Capitales du monde."><figcaption>L’accueil après une première tournée de dix cartes, capture du 25&nbsp;décembre 2026.</figcaption></figure>
+    <figure class="petite"><img src="images/app-lettres.webp" width="800" height="660" loading="lazy" alt="Exercice : reconstituer la capitale des Émirats arabes unis avec des lettres mêlées."><figcaption>Une carte manquée revient aussitôt, en lettres mêlées.</figcaption></figure>
+    <ul class="faits">
+      <li><b>Vos cartes ou des paquets prêts.</b> Paquet Anki, tableau CSV, ou cartes écrites une par une. Capitales et drapeaux de 195 pays sont fournis.</li>
+      <li><b>Cinq jeux, et un mode enfant</b> où tout s’écoute et se touche, pour ceux qui ne lisent pas encore.</li>
+      <li><b>Sans compte, tout reste sur votre appareil.</b> Téléchargez une sauvegarde de temps en temps. Un compte partage la progression entre téléphone et ordinateur.</li>
+      <li><b>D’autres délais que sur cette page.</b> Le calcul montré ici est <a href="https://github.com/jul1n/energenie6p/blob/main/src/core/sm2.ts">celui, public, d’EnerGénie6P</a>. La nouvelle application fixe ses dates autrement, avec le même principe.</li>
+    </ul>
+  </section>
+
+  <section class="ancien" aria-labelledby="titre-ancien">
+    <h2 id="titre-ancien">Vous révisiez déjà sur EnerGénie6P&nbsp;?</h2>
+    <p>Vos cartes sont restées dans votre navigateur. <a href="../">Emportez votre progression</a>.</p>
+    <p class="note">Aucune application ne garantit un résultat. Celle-ci vous dit quoi revoir et quand&nbsp;; le travail reste le vôtre.</p>
+  </section>
+
+  <section class="credits" aria-labelledby="titre-credits">
+    <h2 id="titre-credits">Les images</h2>
+    <p>Des photochromes et vues en couleurs publiés vers 1890-1900, conservés par la Library of Congress et la Beinecke Library. Ces villes ont changé depuis. Images recadrées et compressées.</p>
+    <ul>
+      <li><a href="https://commons.wikimedia.org/wiki/File:From_Hotel_Bellevue,_Berne,_Switzerland-LCCN2001701104.jpg">Berne, vue de l’hôtel Bellevue</a>, Photochrom Print Collection, Library of Congress, domaine public</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:General_view,_Copenhagen,_Denmark-LCCN2001697981.jpg">Copenhague, vue générale</a>, Photochrom Print Collection, Library of Congress, domaine public</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:From_the_admiralty,_Algiers,_Algeria-LCCN2001697801.jpg">Alger, vue de l’Amirauté</a>, Photoglob Zürich, Library of Congress, domaine public</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:1900_Teatro_de_Tacon_in_Havana_Cuba_by_Detroit_Photographic_Company_(0981).jpg">La Havane, théâtre Tacón, 1900</a>, Detroit Photographic Company, Beinecke Library, Yale, domaine public</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:View_of_the_Forum,_Rome,_Italy_LOC_4754571503.jpg">Rome, le Forum</a>, Photochrom Print Collection, Library of Congress, aucune restriction connue de droit d’auteur</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Exchange_hall,_Copenhagen,_Denmark_LOC_3175006926.jpg">Copenhague, la Bourse</a>, Photochrom Print Collection, Library of Congress, aucune restriction connue de droit d’auteur</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:The_harbor_and_admiralty,_Algiers,_Algeria-LCCN2001696369.jpg">Alger, le port et l’Amirauté</a>, Photoglob Zürich, Library of Congress, domaine public</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Fountain_of_Trevi,_Rome,_Italy_LOC_4755209370.jpg">Rome, la fontaine de Trevi</a>, Photochrom Print Collection, Library of Congress, aucune restriction connue de droit d’auteur</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Flag_of_Switzerland.svg">Drapeau de la Suisse</a>, Marc Mongenet et autres, domaine public</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Flag_of_Denmark.svg">Drapeau du Danemark</a>, Madden et autres, domaine public</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Flag_of_Algeria.svg">Drapeau de l’Algérie</a>, SKopp, domaine public</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Flag_of_Cuba.svg">Drapeau de Cuba</a>, Miguel Teurbe Tolón et Narciso López, domaine public</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Flag_of_Italy.svg">Drapeau de l’Italie</a>, Wikimedia Commons, domaine public</li>
+    </ul>
+  </section>
+</main>
+<footer>
+  <p>EnerGénie6P, code sous licence MIT</p>
+  <a href="https://github.com/jul1n/energenie6p">Le code sur GitHub</a>
+</footer>
+</body>
+</html>
